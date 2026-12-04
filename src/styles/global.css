@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  --color-grass: #36A852;
+  --color-deep-grass: #21833C;
+  --color-sunshine: #F4C542;
+  --color-sunset-orange: #F47745;
+  --color-flower-pink: #E96B9A;
+  --color-sky-blue: #55B9D5;
+  --color-lavender: #9463C7;
+  --color-warm-wood: #8B542F;
+  --color-cream-panel: #FFF2D5;
+  --color-dark-text: #493323;
+
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-pixel: "Press Start 2P", monospace;
+}
+
+:root {
+  --grass: #36A852;
+  --deep-grass: #21833C;
+  --sunshine: #F4C542;
+  --orange: #F47745;
+  --pink: #E96B9A;
+  --sky: #55B9D5;
+  --lavender: #9463C7;
+  --wood: #8B542F;
+  --cream: #FFF2D5;
+  --dark: #493323;
+}
+
+html {
+  background-color: var(--deep-grass);
+  color: var(--dark);
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--deep-grass);
+  color: var(--dark);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-pixel-label {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.04em;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+}
+
+::-webkit-scrollbar-track {
+  background: #21833C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #F4C542;
+  border: 2px solid #493323;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #F47745;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

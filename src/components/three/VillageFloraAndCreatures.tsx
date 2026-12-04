@@ -1,0 +1,942 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToTrail, getTerrainHeight } from '../../data/world3d';
+
+const FLOWER_PALETTE = [
+  '#E96B9A', // Pink
+  '#F4C542', // Sunshine yellow
+  '#F47745', // Bright orange
+  '#9463C7', // Lavender
+  '#55B9D5', // Sky blue
+  '#FFFDF8', // White daisy
+];
+
+function isClearOfBuildings(x: number, z: number, minRadius = 6.2): boolean {
+  for (const dest of Object.values(DESTINATIONS_3D)) {
+    const [bx, , bz] = dest.buildingPos;
+    if (Math.hypot(x - bx, z - bz) < minRadius) return false;
+  }
+  // Keep Welcome Board & Project Pavilion clear too
+  if (Math.hypot(x - -7.2, z - 39.0) < 5.5) return false;
+  if (Math.hypot(x - 14.2, z - -45.2) < 5.5) return false;
+  // Keep ponds & fountain clear
+  if (Math.hypot(x - 11.5, z - 26) < 4.8) return false;
+  if (Math.hypot(x - -12.5, z - -39) < 4.6) return false;
+  if (Math.hypot(x - 0.8, z - -58.5) < 3.5) return false;
+  return true;
+}
+
+/**
+ * High-performance InstancedMesh flora: 460 colourful flowers, 320 grass tufts,
+ * 95 bushes, and 165 stylized trees distributed consistently throughout the entire world
+ * (including past the bridge and across the far horizon).
+ */
+interface InstancedMeadowFloraProps {
+  reducedMotion: boolean;
+  windSpeedKmh: number;
+}
+
+function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFloraProps) {
+  const flowerStemsRef = useRef<THREE.InstancedMesh>(null);
+  const flowerHeadsRef = useRef<THREE.InstancedMesh>(null);
+  const grassRef = useRef<THREE.InstancedMesh>(null);
+  const bushRef = useRef<THREE.InstancedMesh>(null);
+  const treeTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const treeCanopiesRef = useRef<THREE.InstancedMesh>(null);
+  const petalsRef = useRef<THREE.InstancedMesh>(null);
+
+  const { flowers, grassSpots, bushes, trees, petals } = useMemo(() => {
+    const fl: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+    const gr: { x: number; y: number; z: number; scale: number; rot: number }[] = [];
+    const bs: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+    const tr: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+
+    // Deterministic pseudo-random helper
+    const rand = (seed: number) => {
+      const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return s - Math.floor(s);
+    };
+
+    // Place 460 colourful flowers evenly from entrance (+48) all the way past Connect Station (-108)
+    let attempts = 0;
+    while (fl.length < 460 && attempts < 3600) {
+      attempts++;
+      const x = (rand(attempts * 1.1) - 0.5) * 60;
+      const z = 48 - rand(attempts * 2.3) * 156;
+      if (distanceToTrail(x, z) < 2.85) continue;
+      if (!isClearOfBuildings(x, z, 5.2)) continue;
+      const y = getTerrainHeight(x, z);
+      const colorHex = FLOWER_PALETTE[Math.floor(rand(attempts * 3.7) * FLOWER_PALETTE.length)];
+      fl.push({
+        x,
+        y,
+        z,
+        scale: 0.78 + rand(attempts * 4.9) * 0.68,
+        color: new THREE.Color(colorHex),
+      });
+    }
+
+    // Place 320 grass blades throughout the valley & hills
+    attempts = 0;
+    while (gr.length < 320 && attempts < 2400) {
+      attempts++;
+      const x = (rand(attempts * 5.3 + 9) - 0.5) * 62;
+      const z = 48 - rand(attempts * 6.1 + 3) * 158;
+      if (distanceToTrail(x, z) < 2.65) continue;
+      if (!isClearOfBuildings(x, z, 4.8)) continue;
+      gr.push({
+        x,
+        y: getTerrainHeight(x, z),
+        z,
+        scale: 0.72 + rand(attempts * 7.1) * 0.75,
+        rot: rand(attempts * 8.2) * Math.PI,
+      });
+    }
+
+    // Place 95 lush leafy bushes framing the valley and behind buildings
+    const bushGreens = ['#21833C', '#299546', '#1B6E31'];
+    attempts = 0;
+    while (bs.length < 95 && attempts < 1800) {
+      attempts++;
+      const x = (rand(attempts * 13.7 + 5) - 0.5) * 68;
+      const z = 48 - rand(attempts * 14.3 + 2) * 160;
+      if (distanceToTrail(x, z) < 4.2) continue;
+      if (!isClearOfBuildings(x, z, 5.8)) continue;
+      bs.push({
+        x,
+        y: getTerrainHeight(x, z),
+        z,
+        scale: 0.8 + rand(attempts * 15.1) * 0.65,
+        color: new THREE.Color(bushGreens[attempts % bushGreens.length]),
+      });
+    }
+
+    // Place 165 stylized trees along both valley edges, rolling hills, AND the far horizon behind z = -88
+    const treeGreens = ['#21833C', '#299546', '#36A852', '#1B6E31'];
+    attempts = 0;
+    while (tr.length < 165 && attempts < 3600) {
+      attempts++;
+      const isHorizonBackdrop = attempts % 5 === 0;
+      const side = attempts % 2 === 0 ? 1 : -1;
+      const x = isHorizonBackdrop
+        ? (rand(attempts * 8.9) - 0.5) * 76
+        : side * (11.5 + rand(attempts * 9.3) * 38);
+      const z = isHorizonBackdrop
+        ? -88 - rand(attempts * 10.1) * 34
+        : 48 - rand(attempts * 10.7) * 165;
+      if (distanceToTrail(x, z) < 5.4) continue;
+      if (!isClearOfBuildings(x, z, 6.8)) continue;
+      const y = getTerrainHeight(x, z);
+      tr.push({
+        x,
+        y,
+        z,
+        scale: 0.9 + rand(attempts * 11.4) * 0.8,
+        color: new THREE.Color(treeGreens[attempts % treeGreens.length]),
+      });
+    }
+
+    // 32 gently floating petals across the full village
+    const pt = Array.from({ length: 32 }).map((_, i) => ({
+      x: (rand(i * 13.1) - 0.5) * 34,
+      y: 1.5 + rand(i * 17.3) * 4.5,
+      z: 40 - rand(i * 19.7) * 135,
+      speed: 0.4 + rand(i * 23.9) * 0.45,
+      phase: rand(i * 29.1) * Math.PI * 2,
+      color: new THREE.Color(i % 3 === 0 ? '#F4C542' : i % 2 === 0 ? '#E96B9A' : '#FFF2D5'),
+    }));
+
+    return { flowers: fl, grassSpots: gr, bushes: bs, trees: tr, petals: pt };
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+
+    if (flowerStemsRef.current && flowerHeadsRef.current) {
+      flowers.forEach((f, i) => {
+        dummy.position.set(f.x, f.y + 0.18 * f.scale, f.z);
+        dummy.scale.setScalar(f.scale);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        flowerStemsRef.current!.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(f.x, f.y + 0.38 * f.scale, f.z);
+        dummy.updateMatrix();
+        flowerHeadsRef.current!.setMatrixAt(i, dummy.matrix);
+        flowerHeadsRef.current!.setColorAt(i, f.color);
+      });
+      flowerStemsRef.current.instanceMatrix.needsUpdate = true;
+      flowerHeadsRef.current.instanceMatrix.needsUpdate = true;
+      if (flowerHeadsRef.current.instanceColor) flowerHeadsRef.current.instanceColor.needsUpdate = true;
+      flowerStemsRef.current.computeBoundingSphere();
+      flowerHeadsRef.current.computeBoundingSphere();
+    }
+
+    if (grassRef.current) {
+      grassSpots.forEach((g, i) => {
+        dummy.position.set(g.x, g.y + 0.2 * g.scale, g.z);
+        dummy.rotation.set(0, g.rot, 0);
+        dummy.scale.setScalar(g.scale);
+        dummy.updateMatrix();
+        grassRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      grassRef.current.instanceMatrix.needsUpdate = true;
+      grassRef.current.computeBoundingSphere();
+    }
+
+    if (bushRef.current) {
+      bushes.forEach((b, i) => {
+        dummy.position.set(b.x, b.y + 0.48 * b.scale, b.z);
+        dummy.rotation.set(0, (i * 0.7) % Math.PI, 0);
+        dummy.scale.set(b.scale * 1.25, b.scale * 0.85, b.scale * 1.25);
+        dummy.updateMatrix();
+        bushRef.current!.setMatrixAt(i, dummy.matrix);
+        bushRef.current!.setColorAt(i, b.color);
+      });
+      bushRef.current.instanceMatrix.needsUpdate = true;
+      if (bushRef.current.instanceColor) bushRef.current.instanceColor.needsUpdate = true;
+      bushRef.current.computeBoundingSphere();
+    }
+
+    if (treeTrunksRef.current && treeCanopiesRef.current) {
+      trees.forEach((t, i) => {
+        dummy.position.set(t.x, t.y + 1.0 * t.scale, t.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(t.scale);
+        dummy.updateMatrix();
+        treeTrunksRef.current!.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(t.x, t.y + 2.8 * t.scale, t.z);
+        dummy.updateMatrix();
+        treeCanopiesRef.current!.setMatrixAt(i, dummy.matrix);
+        treeCanopiesRef.current!.setColorAt(i, t.color);
+      });
+      treeTrunksRef.current.instanceMatrix.needsUpdate = true;
+      treeCanopiesRef.current.instanceMatrix.needsUpdate = true;
+      if (treeCanopiesRef.current.instanceColor) treeCanopiesRef.current.instanceColor.needsUpdate = true;
+      treeTrunksRef.current.computeBoundingSphere();
+      treeCanopiesRef.current.computeBoundingSphere();
+    }
+
+    if (petalsRef.current) {
+      petals.forEach((p, i) => {
+        petalsRef.current!.setColorAt(i, p.color);
+      });
+      if (petalsRef.current.instanceColor) petalsRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [flowers, grassSpots, bushes, trees, petals]);
+
+  const petalDummy = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    const windRatio = Math.min(2.4, Math.max(0.4, windSpeedKmh / 14));
+
+    if (petalsRef.current) {
+      petals.forEach((p, i) => {
+        const y = ((p.y - t * p.speed) % 5 + 5) % 5 + 0.4;
+        petalDummy.position.set(
+          p.x + Math.sin(t * 0.9 * windRatio + p.phase) * 0.8 * windRatio,
+          y,
+          p.z + Math.cos(t * 0.7 + p.phase) * 0.6
+        );
+        petalDummy.rotation.set(t + p.phase, t * 0.7, 0);
+        petalDummy.updateMatrix();
+        petalsRef.current!.setMatrixAt(i, petalDummy.matrix);
+      });
+      petalsRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (treeCanopiesRef.current) {
+      treeCanopiesRef.current.rotation.z = Math.sin(t * 1.1 * windRatio) * 0.004 * windRatio;
+    }
+    if (flowerHeadsRef.current) {
+      flowerHeadsRef.current.position.x = Math.sin(t * 1.8 * windRatio) * 0.03 * windRatio;
+    }
+  });
+
+  return (
+    <group>
+      {/* Flower Stems */}
+      <instancedMesh ref={flowerStemsRef} args={[undefined, undefined, flowers.length]} frustumCulled={false}>
+        <cylinderGeometry args={[0.04, 0.05, 0.36, 5]} />
+        <meshStandardMaterial color="#21833C" />
+      </instancedMesh>
+      {/* Colourful Flower Blossoms */}
+      <instancedMesh ref={flowerHeadsRef} args={[undefined, undefined, flowers.length]} castShadow frustumCulled={false}>
+        <dodecahedronGeometry args={[0.21, 0]} />
+        <meshStandardMaterial roughness={0.65} />
+      </instancedMesh>
+
+      {/* Grass Tufts */}
+      <instancedMesh ref={grassRef} args={[undefined, undefined, grassSpots.length]} frustumCulled={false}>
+        <coneGeometry args={[0.16, 0.42, 4]} />
+        <meshStandardMaterial color="#21833C" />
+      </instancedMesh>
+
+      {/* Lush Bushes */}
+      <instancedMesh ref={bushRef} args={[undefined, undefined, bushes.length]} castShadow receiveShadow frustumCulled={false}>
+        <dodecahedronGeometry args={[0.68, 1]} />
+        <meshStandardMaterial roughness={0.88} flatShading />
+      </instancedMesh>
+
+      {/* Trees */}
+      <instancedMesh ref={treeTrunksRef} args={[undefined, undefined, trees.length]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.26, 0.36, 2.0, 7]} />
+        <meshStandardMaterial color="#8B542F" roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={treeCanopiesRef} args={[undefined, undefined, trees.length]} castShadow receiveShadow frustumCulled={false}>
+        <dodecahedronGeometry args={[1.65, 1]} />
+        <meshStandardMaterial roughness={0.85} flatShading />
+      </instancedMesh>
+
+      {/* Floating Petals */}
+      <instancedMesh ref={petalsRef} args={[undefined, undefined, petals.length]} frustumCulled={false}>
+        <boxGeometry args={[0.16, 0.03, 0.12]} />
+        <meshBasicMaterial />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/**
+ * Clickable Blooming Flower Cluster
+ */
+function InteractiveFlowerCluster3D({
+  position,
+  color,
+  onBloom,
+}: {
+  position: [number, number, number];
+  color: string;
+  onBloom: () => void;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const [bloomBoost, setBloomBoost] = useState(0);
+  const [showSpark, setShowSpark] = useState(false);
+
+  useFrame((_, delta) => {
+    if (!groupRef.current) return;
+    if (bloomBoost > 0) {
+      setBloomBoost((b) => Math.max(0, b - delta * 2));
+    }
+    const s = 1 + Math.sin(bloomBoost * Math.PI) * 0.45;
+    groupRef.current.scale.setScalar(s);
+  });
+
+  return (
+    <group
+      ref={groupRef}
+      position={position}
+      onClick={(e) => {
+        e.stopPropagation();
+        setBloomBoost(1);
+        setShowSpark(true);
+        window.setTimeout(() => setShowSpark(false), 750);
+        onBloom();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
+      {[
+        [-0.3, 0],
+        [0.25, 0.2],
+        [0, -0.25],
+      ].map(([fx, fz], i) => (
+        <group key={i} position={[fx, 0, fz]}>
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[0.04, 0.05, 0.5, 6]} />
+            <meshStandardMaterial color="#21833C" />
+          </mesh>
+          <mesh position={[0, 0.55, 0]} castShadow>
+            <dodecahedronGeometry args={[0.24, 0]} />
+            <meshStandardMaterial color={i === 1 ? '#F4C542' : color} />
+          </mesh>
+        </group>
+      ))}
+      {showSpark && (
+        <Html position={[0, 1.1, 0]} center style={{ pointerEvents: 'none' }}>
+          <span className="font-pixel-label text-[9px] text-[#FFF2D5] drop-shadow-[1px_1px_0_#493323]">
+            ✿✦
+          </span>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Interactive 3D Butterfly: flaps wings, flies smoothly between flowers, and flutters away on click.
+ */
+function Butterfly3D({
+  origin,
+  color,
+  reducedMotion,
+  onClick,
+}: {
+  origin: [number, number, number];
+  color: string;
+  reducedMotion: boolean;
+  onClick: () => void;
+}) {
+  const rootRef = useRef<THREE.Group>(null);
+  const leftWingRef = useRef<THREE.Mesh>(null);
+  const rightWingRef = useRef<THREE.Mesh>(null);
+  const [fleeBoost, setFleeBoost] = useState(0);
+
+  useFrame(({ clock }, delta) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    if (fleeBoost > 0) setFleeBoost((f) => Math.max(0, f - delta * 0.9));
+
+    const speed = 1 + fleeBoost * 2.5;
+    if (rootRef.current) {
+      rootRef.current.position.x = origin[0] + Math.sin(t * 0.9 * speed) * (1.8 + fleeBoost * 1.5);
+      rootRef.current.position.y = origin[1] + 0.9 + Math.sin(t * 2.1 * speed) * 0.45 + fleeBoost * 1.1;
+      rootRef.current.position.z = origin[2] + Math.cos(t * 0.75 * speed) * 1.6;
+      rootRef.current.rotation.y = Math.atan2(
+        Math.cos(t * 0.9 * speed),
+        -Math.sin(t * 0.75 * speed)
+      );
+    }
+    const flap = Math.sin(t * 14 * speed) * 0.7;
+    if (leftWingRef.current) leftWingRef.current.rotation.y = flap;
+    if (rightWingRef.current) rightWingRef.current.rotation.y = -flap;
+  });
+
+  return (
+    <group
+      ref={rootRef}
+      position={origin}
+      onClick={(e) => {
+        e.stopPropagation();
+        setFleeBoost(1);
+        onClick();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
+      <mesh>
+        <capsuleGeometry args={[0.04, 0.2, 4, 6]} />
+        <meshStandardMaterial color="#493323" />
+      </mesh>
+      <mesh ref={leftWingRef} position={[-0.14, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.2, 6]} />
+        <meshStandardMaterial color={color} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={rightWingRef} position={[0.14, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.2, 6]} />
+        <meshStandardMaterial color={color} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Interactive 3D Rabbit: hops gently in the grass, stops to sit, and jumps with a heart reaction on click.
+ */
+function Rabbit3D({
+  origin,
+  coat,
+  reducedMotion,
+  onClick,
+}: {
+  origin: [number, number, number];
+  coat: string;
+  reducedMotion: boolean;
+  onClick: () => void;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  const [react, setReact] = useState(false);
+
+  useFrame(({ clock }) => {
+    if (reducedMotion || !ref.current) return;
+    const t = clock.getElapsedTime();
+    const cycle = t % 4.5;
+    const hopping = cycle < 1.6;
+    const hopHeight = hopping ? Math.abs(Math.sin(cycle * Math.PI * 2.5)) * 0.45 : 0;
+    ref.current.position.y = origin[1] + hopHeight + (react ? 0.55 : 0);
+    ref.current.position.x = origin[0] + Math.sin(t * 0.4) * 0.9;
+    ref.current.rotation.y = Math.cos(t * 0.4) * 0.7;
+  });
+
+  return (
+    <group
+      ref={ref}
+      position={origin}
+      onClick={(e) => {
+        e.stopPropagation();
+        setReact(true);
+        window.setTimeout(() => setReact(false), 800);
+        onClick();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
+      <mesh position={[0, 0.25, 0]} castShadow>
+        <sphereGeometry args={[0.28, 10, 10]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh position={[0, 0.52, 0.16]} castShadow>
+        <sphereGeometry args={[0.2, 10, 10]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      {/* Long ears */}
+      <mesh position={[-0.08, 0.8, 0.14]} rotation={[0.1, 0, 0.12]} castShadow>
+        <capsuleGeometry args={[0.05, 0.25, 4, 6]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh position={[0.08, 0.8, 0.14]} rotation={[0.1, 0, -0.12]} castShadow>
+        <capsuleGeometry args={[0.05, 0.25, 4, 6]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      {/* Tail */}
+      <mesh position={[0, 0.22, -0.26]}>
+        <sphereGeometry args={[0.09, 6, 6]} />
+        <meshStandardMaterial color="#FFFFFF" />
+      </mesh>
+      {react && (
+        <Html position={[0, 1.25, 0]} center style={{ pointerEvents: 'none' }}>
+          <span className="border-2 border-[#493323] bg-[#FFF2D5] px-1.5 py-0.5 font-pixel-label text-[7px] text-[#E96B9A] shadow-[2px_2px_0_#493323]">
+            HOP! ♥
+          </span>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Interactive 3D Cat sitting near cottages with wagging tail.
+ */
+function Cat3D({
+  position,
+  rotY,
+  coat,
+  reducedMotion,
+  onClick,
+}: {
+  position: [number, number, number];
+  rotY: number;
+  coat: string;
+  reducedMotion: boolean;
+  onClick: () => void;
+}) {
+  const tailRef = useRef<THREE.Mesh>(null);
+  const [purr, setPurr] = useState(false);
+
+  useFrame(({ clock }) => {
+    if (reducedMotion || !tailRef.current) return;
+    tailRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 3.5) * 0.35;
+  });
+
+  return (
+    <group
+      position={position}
+      rotation={[0, rotY, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        setPurr(true);
+        window.setTimeout(() => setPurr(false), 900);
+        onClick();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+    >
+      <mesh position={[0, 0.3, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.26, 0.55, 10]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh position={[0, 0.68, 0.06]} castShadow>
+        <sphereGeometry args={[0.23, 10, 10]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh position={[-0.12, 0.9, 0.06]}>
+        <coneGeometry args={[0.07, 0.16, 4]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh position={[0.12, 0.9, 0.06]}>
+        <coneGeometry args={[0.07, 0.16, 4]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      <mesh ref={tailRef} position={[0, 0.22, -0.25]} rotation={[-0.7, 0, 0]}>
+        <capsuleGeometry args={[0.05, 0.35, 4, 6]} />
+        <meshStandardMaterial color={coat} />
+      </mesh>
+      {purr && (
+        <Html position={[0, 1.25, 0]} center style={{ pointerEvents: 'none' }}>
+          <span className="border-2 border-[#493323] bg-[#FFF2D5] px-1.5 py-0.5 font-pixel-label text-[7px] text-[#493323] shadow-[2px_2px_0_#493323]">
+            PURR~ ♪
+          </span>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Flying 3D Bird gliding in gentle arcs overhead.
+ */
+function FlyingBird3D({
+  center,
+  color,
+  reducedMotion,
+}: {
+  center: [number, number, number];
+  color: string;
+  reducedMotion: boolean;
+}) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (reducedMotion || !ref.current) return;
+    const t = clock.getElapsedTime() * 0.7;
+    ref.current.position.set(
+      center[0] + Math.cos(t) * 8,
+      center[1] + Math.sin(t * 2) * 0.6,
+      center[2] + Math.sin(t) * 6
+    );
+    ref.current.rotation.y = -t;
+  });
+
+  return (
+    <group ref={ref} position={center}>
+      <mesh>
+        <capsuleGeometry args={[0.09, 0.22, 4, 6]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <mesh position={[-0.22, 0.05, 0]} rotation={[0, 0, 0.3]}>
+        <boxGeometry args={[0.35, 0.04, 0.18]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <mesh position={[0.22, 0.05, 0]} rotation={[0, 0, -0.3]}>
+        <boxGeometry args={[0.35, 0.04, 0.18]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Buzzing 3D Bee looping around flower beds.
+ */
+function Bee3D({ origin, reducedMotion }: { origin: [number, number, number]; reducedMotion: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (reducedMotion || !ref.current) return;
+    const t = clock.getElapsedTime() * 2.8;
+    ref.current.position.set(
+      origin[0] + Math.cos(t) * 0.9,
+      origin[1] + 0.8 + Math.sin(t * 2) * 0.2,
+      origin[2] + Math.sin(t) * 0.9
+    );
+  });
+
+  return (
+    <group ref={ref} position={origin}>
+      <mesh>
+        <sphereGeometry args={[0.1, 8, 8]} />
+        <meshStandardMaterial color="#F4C542" />
+      </mesh>
+      <mesh position={[0, 0.1, 0]}>
+        <boxGeometry args={[0.24, 0.03, 0.1]} />
+        <meshStandardMaterial color="#FFFDF8" transparent opacity={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Optional Collectible 3D Golden Star Flower
+ */
+function CollectibleStar3D({
+  position,
+  collected,
+  onCollect,
+}: {
+  position: [number, number, number];
+  collected: boolean;
+  onCollect: () => void;
+}) {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (ref.current && !collected) {
+      ref.current.rotation.y = clock.getElapsedTime() * 2;
+      ref.current.position.y = 0.7 + Math.sin(clock.getElapsedTime() * 3) * 0.14;
+    }
+  });
+
+  if (collected) return null;
+
+  return (
+    <mesh
+      ref={ref}
+      position={[position[0], 0.7, position[2]]}
+      onClick={(e) => {
+        e.stopPropagation();
+        onCollect();
+      }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto';
+      }}
+      castShadow
+    >
+      <octahedronGeometry args={[0.38, 0]} />
+      <meshStandardMaterial color="#F4C542" emissive="#F4C542" emissiveIntensity={0.45} />
+    </mesh>
+  );
+}
+
+/**
+ * Warm glowing fantasy village street lights placed cleanly along the winding trail.
+ */
+function VillageStreetLights3D({ lanternGlow }: { lanternGlow: number }) {
+  const streetLights = useMemo(() => {
+    const benches = [
+      [4.6, 15],
+      [2.4, -24],
+      [2.4, -64],
+    ];
+    const tSamples = [0.05, 0.13, 0.21, 0.29, 0.34, 0.46, 0.54, 0.63, 0.72, 0.81, 0.90];
+    const lights: { pos: [number, number, number]; rotY: number }[] = [];
+
+    for (let i = 0; i < tSamples.length; i++) {
+      const t = tSamples[i];
+      const pt = TRAIL_CURVE.getPointAt(t);
+      const tan = TRAIL_CURVE.getTangentAt(t).normalize();
+      const perp = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+      const preferred = i % 2 === 0 ? 1 : -1;
+
+      for (const side of [preferred, -preferred]) {
+        const cx = pt.x + perp.x * side * 3.3;
+        const cz = pt.z + perp.z * side * 3.3;
+
+        if (distanceToTrail(cx, cz) < 2.85) continue;
+        if (Math.hypot(cx - BRIDGE_INFO.pos.x, cz - BRIDGE_INFO.pos.z) < 4.8) continue;
+        if (Math.abs(cz - BRIDGE_INFO.pos.z) < 3.2) continue;
+        if (!isClearOfBuildings(cx, cz, 4.4)) continue;
+        if (benches.some(([bx, bz]) => Math.hypot(cx - bx, cz - bz) < 2.6)) continue;
+
+        const rotY = Math.atan2(pt.x - cx, pt.z - cz);
+        lights.push({ pos: [cx, getTerrainHeight(cx, cz), cz], rotY });
+        break;
+      }
+    }
+
+    return lights;
+  }, []);
+
+  const isLit = lanternGlow > 0.35;
+  const bulbEmissive = Math.max(0.25, lanternGlow * 1.45);
+
+  return (
+    <group>
+      {streetLights.map((light, idx) => (
+        <group key={`street-light-${idx}`} position={light.pos} rotation={[0, light.rotY, 0]}>
+          {/* Stone plinth base */}
+          <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.2, 0.28, 0.28, 6]} />
+            <meshStandardMaterial color="#8D867C" roughness={0.85} />
+          </mesh>
+          {/* Tapered timber/iron post */}
+          <mesh position={[0, 1.82, 0]} castShadow>
+            <cylinderGeometry args={[0.075, 0.115, 3.2, 8]} />
+            <meshStandardMaterial color="#493323" roughness={0.75} />
+          </mesh>
+          {/* Gold collar ring */}
+          <mesh position={[0, 2.72, 0]}>
+            <cylinderGeometry args={[0.12, 0.12, 0.12, 8]} />
+            <meshStandardMaterial color="#F4C542" roughness={0.45} />
+          </mesh>
+          {/* Top crossbeam bracket leaning slightly over trail edge */}
+          <mesh position={[0, 3.38, 0.26]} castShadow>
+            <boxGeometry args={[0.14, 0.14, 0.72]} />
+            <meshStandardMaterial color="#6D3F20" roughness={0.8} />
+          </mesh>
+          {/* Hanging Lantern */}
+          <group position={[0, 3.06, 0.54]}>
+            <mesh position={[0, 0.22, 0]} castShadow>
+              <coneGeometry args={[0.25, 0.18, 6]} />
+              <meshStandardMaterial color="#493323" />
+            </mesh>
+            <mesh position={[0, 0, 0]}>
+              <cylinderGeometry args={[0.16, 0.13, 0.34, 6]} />
+              <meshStandardMaterial
+                color="#FFF0A8"
+                emissive="#FFB838"
+                emissiveIntensity={bulbEmissive}
+              />
+            </mesh>
+            <mesh position={[0, -0.2, 0]}>
+              <coneGeometry args={[0.14, 0.1, 6]} />
+              <meshStandardMaterial color="#493323" />
+            </mesh>
+            {isLit && (
+              <>
+                <mesh>
+                  <sphereGeometry args={[0.38, 8, 8]} />
+                  <meshBasicMaterial color="#FFE18C" transparent opacity={0.18} depthWrite={false} />
+                </mesh>
+                <pointLight
+                  color="#FFCA63"
+                  intensity={lanternGlow * 3.8}
+                  distance={15}
+                  decay={1.6}
+                  position={[0, -0.15, 0]}
+                />
+              </>
+            )}
+          </group>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+interface VillageFloraAndCreaturesProps {
+  reducedMotion: boolean;
+  windSpeedKmh?: number;
+  showButterflies?: boolean;
+  lanternGlow?: number;
+  collectedStars: string[];
+  onCollectStar: (id: string) => void;
+  onCuteChirp: () => void;
+}
+
+export function VillageFloraAndCreatures({
+  reducedMotion,
+  windSpeedKmh = 8,
+  showButterflies = true,
+  lanternGlow = 0.2,
+  collectedStars,
+  onCollectStar,
+  onCuteChirp,
+}: VillageFloraAndCreaturesProps) {
+  return (
+    <group>
+      <InstancedMeadowFlora reducedMotion={reducedMotion} windSpeedKmh={windSpeedKmh} />
+      <VillageStreetLights3D lanternGlow={lanternGlow} />
+
+      {/* 3D Park Benches & Lanterns cleanly beside the Road (never on the road) */}
+      {[
+        { pos: [4.6, 0, 15] as [number, number, number], rot: -0.45 },
+        { pos: [2.4, 0, -24] as [number, number, number], rot: -0.38 },
+        { pos: [2.4, 0, -64] as [number, number, number], rot: -0.5 },
+      ].map((b, i) => (
+        <group key={`bench-${i}`} position={b.pos} rotation={[0, b.rot, 0]}>
+          <mesh position={[0, 0.35, 0]} castShadow>
+            <boxGeometry args={[1.6, 0.12, 0.65]} />
+            <meshStandardMaterial color="#8B542F" />
+          </mesh>
+          <mesh position={[0, 0.65, -0.26]} castShadow>
+            <boxGeometry args={[1.6, 0.45, 0.1]} />
+            <meshStandardMaterial color="#8B542F" />
+          </mesh>
+          <mesh position={[-0.65, 0.18, 0]}>
+            <boxGeometry args={[0.14, 0.36, 0.5]} />
+            <meshStandardMaterial color="#493323" />
+          </mesh>
+          <mesh position={[0.65, 0.18, 0]}>
+            <boxGeometry args={[0.14, 0.36, 0.5]} />
+            <meshStandardMaterial color="#493323" />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Mushroom Clusters */}
+      {[
+        [-8.5, 0, 12],
+        [9.5, 0, -14],
+        [-9.2, 0, -48],
+        [9.2, 0, -68],
+      ].map(([mx, my, mz], i) => (
+        <group key={`mush-${i}`} position={[mx, my, mz]}>
+          <mesh position={[0, 0.18, 0]}>
+            <cylinderGeometry args={[0.1, 0.12, 0.36, 6]} />
+            <meshStandardMaterial color="#FFF2D5" />
+          </mesh>
+          <mesh position={[0, 0.38, 0]} castShadow>
+            <coneGeometry args={[0.32, 0.26, 8]} />
+            <meshStandardMaterial color="#F47745" />
+          </mesh>
+          <mesh position={[0.42, 0.12, 0.2]}>
+            <cylinderGeometry args={[0.07, 0.08, 0.24, 6]} />
+            <meshStandardMaterial color="#FFF2D5" />
+          </mesh>
+          <mesh position={[0.42, 0.25, 0.2]} castShadow>
+            <coneGeometry args={[0.2, 0.18, 8]} />
+            <meshStandardMaterial color="#E96B9A" />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Interactive Blooming Flower Clusters (placed cleanly off the road) */}
+      <InteractiveFlowerCluster3D position={[-5.8, 0, 28]} color="#E96B9A" onBloom={onCuteChirp} />
+      <InteractiveFlowerCluster3D position={[-1.2, 0, 10]} color="#9463C7" onBloom={onCuteChirp} />
+      <InteractiveFlowerCluster3D position={[-2.6, 0, -3]} color="#F47745" onBloom={onCuteChirp} />
+      <InteractiveFlowerCluster3D position={[-1.8, 0, -31]} color="#E96B9A" onBloom={onCuteChirp} />
+      <InteractiveFlowerCluster3D position={[-5.6, 0, -52]} color="#55B9D5" onBloom={onCuteChirp} />
+      <InteractiveFlowerCluster3D position={[-2.4, 0, -74]} color="#9463C7" onBloom={onCuteChirp} />
+
+      {/* Optional Collectible Star Flowers */}
+      {[
+        { id: 'star-1', pos: [8.4, 0, 19] as [number, number, number] },
+        { id: 'star-2', pos: [-9.0, 0, -6] as [number, number, number] },
+        { id: 'star-3', pos: [10.0, 0, -54] as [number, number, number] },
+        { id: 'star-4', pos: [-8.5, 0, -75] as [number, number, number] },
+      ].map((s) => (
+        <CollectibleStar3D
+          key={s.id}
+          position={s.pos}
+          collected={collectedStars.includes(s.id)}
+          onCollect={() => onCollectStar(s.id)}
+        />
+      ))}
+
+      {/* Living 3D Creatures */}
+      {showButterflies && (
+        <>
+          <Butterfly3D origin={[-1.5, 0.2, 31]} color="#F4C542" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[5.0, 0.2, 7]} color="#E96B9A" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[3.8, 0.2, -33]} color="#55B9D5" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[-2.0, 0.2, -55]} color="#9463C7" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+        </>
+      )}
+
+      <Bee3D origin={[7.2, 0.2, 6]} reducedMotion={reducedMotion} />
+      <Bee3D origin={[-4.0, 0.2, -21]} reducedMotion={reducedMotion} />
+      <Bee3D origin={[5.2, 0.2, -77]} reducedMotion={reducedMotion} />
+
+      <Rabbit3D origin={[5.4, 0, 14]} coat="#FFFDF8" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Rabbit3D origin={[-3.2, 0, -45]} coat="#E3A86E" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+
+      <Cat3D position={[-7.5, 0, 23.2]} rotY={0.7} coat="#F47745" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Cat3D position={[-7.8, 0, -55.8]} rotY={0.6} coat="#493323" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Cat3D position={[7.2, 0, -76.8]} rotY={-0.6} coat="#F47745" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+
+      <FlyingBird3D center={[0, 7.5, 18]} color="#55B9D5" reducedMotion={reducedMotion} />
+      <FlyingBird3D center={[2, 8.2, -36]} color="#F47745" reducedMotion={reducedMotion} />
+      <FlyingBird3D center={[-1, 7.8, -68]} color="#F4C542" reducedMotion={reducedMotion} />
+    </group>
+  );
+}

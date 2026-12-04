@@ -1,0 +1,52 @@
+/* Vibrant 16-bit meadow grass tileset pattern */
+.village-grass-bg {
+  background-color: #36A852;
+  background-image:
+    radial-gradient(#21833C 2px, transparent 2px),
+    radial-gradient(#48BF64 2px, transparent 2px),
+    radial-gradient(#2C9445 1.5px, transparent 1.5px);
+  background-size: 32px 32px, 44px 44px, 22px 22px;
+  background-position: 0 0, 16px 18px, 8px 10px;
+}
+
+/* Deep meadow border strip behind outer fences */
+.village-edge-treeline {
+  background-color: #21833C;
+}
+
+.building-beacon {
+  animation: beacon-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes beacon-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes butterfly-flight {
+  0% {
+    transform: translate(0px, 0px) rotate(5deg);
+  }
+  25% {
+    transform: translate(22px, -14px) rotate(-8deg);
+  }
+  50% {
+    transform: translate(38px, 4px) rotate(6deg);
+  }
+  75% {
+    transform: translate(16px, 14px) rotate(-5deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(5deg);
+  }
+}
+
+.animate-butterfly {
+  animation: butterfly-flight 7s ease-in-out infinite;
+}

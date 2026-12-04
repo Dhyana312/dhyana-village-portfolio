@@ -1,0 +1,301 @@
+import { Suspense, useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { TRAIL_CURVE } from '../../data/world3d';
+import type { LocationId, VillageLocation } from '../../data/houses';
+import type { EnvironmentLighting, WeatherCondition } from '../../utils/timePhase';
+import { VillageTerrain } from './VillageTerrain';
+import { WelcomeBoard3D } from './WelcomeBoard3D';
+import { DhyanaCharacter3D, type Character3DState } from './DhyanaCharacter3D';
+import { VillageBuildings3D } from './VillageBuildings3D';
+import { VillageFloraAndCreatures } from './VillageFloraAndCreatures';
+import { WeatherEffects3D } from './WeatherEffects3D';
+
+interface CameraRigProps {
+  targetT: number;
+  isMobile: boolean;
+  reducedMotion: boolean;
+  lighting: EnvironmentLighting;
+  bgColorRef: React.RefObject<THREE.Color | null>;
+  fogRef: React.RefObject<THREE.Fog | null>;
+}
+
+function ScrollCameraRig({
+  targetT,
+  isMobile,
+  reducedMotion,
+  lighting,
+  bgColorRef,
+  fogRef,
+}: CameraRigProps) {
+  const { camera, scene } = useThree();
+  const smoothTRef = useRef(targetT);
+  const lookTargetRef = useRef(new THREE.Vector3(-1.6, 2.1, 36.5));
+  const sunRef = useRef<THREE.DirectionalLight>(null);
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
+  const sunTargetRef = useRef<THREE.Object3D>(new THREE.Object3D());
+
+  const targetSky = useRef(new THREE.Color());
+  const targetFog = useRef(new THREE.Color());
+  const targetSun = useRef(new THREE.Color());
+  const targetHemiSky = useRef(new THREE.Color());
+  const targetHemiGround = useRef(new THREE.Color());
+
+  useEffect(() => {
+    const obj = sunTargetRef.current;
+    scene.add(obj);
+    return () => {
+      scene.remove(obj);
+    };
+  }, [scene]);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.08);
+    const lerpRate = reducedMotion ? 1 : Math.min(1, dt * 2.5);
+
+    if (reducedMotion) {
+      smoothTRef.current = targetT;
+    } else {
+      smoothTRef.current = THREE.MathUtils.damp(smoothTRef.current, targetT, 5.2, dt);
+    }
+
+    const t = Math.max(0, Math.min(1, smoothTRef.current));
+    const charPoint = TRAIL_CURVE.getPointAt(t);
+    const lookAhead = TRAIL_CURVE.getPointAt(Math.min(1, t + 0.055));
+
+    const openBlend = Math.min(1, t / 0.07);
+    const smoothBlend = openBlend * openBlend * (3 - 2 * openBlend);
+
+    const openCamX = isMobile ? -0.5 : -1.8;
+    const openCamY = isMobile ? 8.0 : 6.2;
+    const openCamZ = isMobile ? 57.5 : 53.5;
+
+    const openLookX = isMobile ? -1.4 : -1.6;
+    const openLookY = 1.75;
+    const openLookZ = 36.5;
+
+    const trailCamX = charPoint.x * 0.55 + lookAhead.x * 0.45;
+    const trailCamY = isMobile ? 7.8 : 6.1;
+    const trailCamZ = charPoint.z + (isMobile ? 14.0 : 11.4);
+
+    const trailLookX = charPoint.x * 0.55 + lookAhead.x * 0.45;
+    const trailLookY = 1.65;
+    const trailLookZ = charPoint.z - 5.0;
+
+    const desiredPos = new THREE.Vector3(
+      THREE.MathUtils.lerp(openCamX, trailCamX, smoothBlend),
+      THREE.MathUtils.lerp(openCamY, trailCamY, smoothBlend),
+      THREE.MathUtils.lerp(openCamZ, trailCamZ, smoothBlend)
+    );
+    const desiredLook = new THREE.Vector3(
+      THREE.MathUtils.lerp(openLookX, trailLookX, smoothBlend),
+      THREE.MathUtils.lerp(openLookY, trailLookY, smoothBlend),
+      THREE.MathUtils.lerp(openLookZ, trailLookZ, smoothBlend)
+    );
+
+    if (reducedMotion) {
+      camera.position.copy(desiredPos);
+      lookTargetRef.current.copy(desiredLook);
+    } else {
+      camera.position.lerp(desiredPos, Math.min(1, dt * 6));
+      lookTargetRef.current.lerp(desiredLook, Math.min(1, dt * 6));
+    }
+    camera.lookAt(lookTargetRef.current);
+
+    // Smoothly transition sky, fog, and sun/ambient colors with local time & weather
+    targetSky.current.set(lighting.skyColor);
+    targetFog.current.set(lighting.fogColor);
+    targetSun.current.set(lighting.sunColor);
+    targetHemiSky.current.set(lighting.hemiSkyColor);
+    targetHemiGround.current.set(lighting.hemiGroundColor);
+
+    if (bgColorRef.current) {
+      bgColorRef.current.lerp(targetSky.current, lerpRate);
+    }
+    if (fogRef.current) {
+      fogRef.current.color.lerp(targetFog.current, lerpRate);
+      fogRef.current.near = THREE.MathUtils.lerp(fogRef.current.near, lighting.fogNear, lerpRate);
+      fogRef.current.far = THREE.MathUtils.lerp(fogRef.current.far, lighting.fogFar, lerpRate);
+    }
+
+    if (hemiRef.current) {
+      hemiRef.current.color.lerp(targetHemiSky.current, lerpRate);
+      hemiRef.current.groundColor.lerp(targetHemiGround.current, lerpRate);
+      hemiRef.current.intensity = THREE.MathUtils.lerp(
+        hemiRef.current.intensity,
+        lighting.hemiIntensity,
+        lerpRate
+      );
+    }
+
+    if (sunRef.current) {
+      sunRef.current.color.lerp(targetSun.current, lerpRate);
+      sunRef.current.intensity = THREE.MathUtils.lerp(
+        sunRef.current.intensity,
+        lighting.sunIntensity,
+        lerpRate
+      );
+      sunRef.current.position.set(
+        charPoint.x + lighting.sunPosition[0],
+        lighting.sunPosition[1],
+        charPoint.z + lighting.sunPosition[2]
+      );
+      sunTargetRef.current.position.set(charPoint.x, 0, charPoint.z - 4);
+      sunRef.current.target = sunTargetRef.current;
+      sunTargetRef.current.updateMatrixWorld();
+    }
+  });
+
+  return (
+    <>
+      <hemisphereLight
+        ref={hemiRef}
+        args={[lighting.hemiSkyColor, lighting.hemiGroundColor, lighting.hemiIntensity]}
+      />
+      <directionalLight
+        ref={sunRef}
+        position={[24, 34, 52]}
+        intensity={lighting.sunIntensity}
+        color={lighting.sunColor}
+        castShadow
+        shadow-mapSize={[1536, 1536]}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
+        shadow-camera-near={2}
+        shadow-camera-far={95}
+        shadow-bias={-0.0005}
+      />
+    </>
+  );
+}
+
+interface VillageScene3DProps {
+  scrollT: number;
+  isScrolling: boolean;
+  scrollDirection: 1 | -1;
+  actionState: Character3DState;
+  nearbyId: LocationId | null;
+  activeId: LocationId | null;
+  visitedIds: LocationId[];
+  collectedStars: string[];
+  isMobile: boolean;
+  reducedMotion: boolean;
+  weatherCondition: WeatherCondition;
+  windSpeedKmh: number;
+  lighting: EnvironmentLighting;
+  onSelectLocation: (loc: VillageLocation) => void;
+  onCollectStar: (id: string) => void;
+  onCuteChirp: () => void;
+  onReady: () => void;
+}
+
+function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
+  useEffect(() => {
+    const id = window.setTimeout(onReady, 1200);
+    return () => window.clearTimeout(id);
+  }, [onReady]);
+  return null;
+}
+
+export function VillageScene3D({
+  scrollT,
+  isScrolling,
+  scrollDirection,
+  actionState,
+  nearbyId,
+  activeId,
+  visitedIds,
+  collectedStars,
+  isMobile,
+  reducedMotion,
+  weatherCondition,
+  windSpeedKmh,
+  lighting,
+  onSelectLocation,
+  onCollectStar,
+  onCuteChirp,
+  onReady,
+}: VillageScene3DProps) {
+  const bgColorRef = useRef<THREE.Color | null>(null);
+  const fogRef = useRef<THREE.Fog | null>(null);
+
+  const showButterflies =
+    (weatherCondition === 'sunny' || weatherCondition === 'partly-cloudy') &&
+    lighting.phase !== 'night' &&
+    lighting.phase !== 'evening';
+
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      camera={{ fov: isMobile ? 52 : 44, near: 0.5, far: 220, position: [-1.8, 6.2, 53.5] }}
+      className="h-full w-full"
+    >
+      <color ref={bgColorRef} attach="background" args={[lighting.skyColor]} />
+      <fog ref={fogRef} attach="fog" args={[lighting.fogColor, lighting.fogNear, lighting.fogFar]} />
+
+      <Suspense fallback={null}>
+        <ScrollCameraRig
+          targetT={scrollT}
+          isMobile={isMobile}
+          reducedMotion={reducedMotion}
+          lighting={lighting}
+          bgColorRef={bgColorRef}
+          fogRef={fogRef}
+        />
+
+        <VillageTerrain
+          wetness={lighting.wetness}
+          cloudTint={lighting.cloudTint}
+          cloudOpacity={lighting.cloudOpacity}
+          lanternGlow={lighting.lanternGlow}
+        />
+        <WelcomeBoard3D
+          reducedMotion={reducedMotion}
+          lanternGlow={lighting.lanternGlow}
+        />
+
+        <DhyanaCharacter3D
+          targetT={scrollT}
+          isScrolling={isScrolling}
+          scrollDirection={scrollDirection}
+          actionState={actionState}
+          reducedMotion={reducedMotion}
+        />
+
+        <VillageBuildings3D
+          nearbyId={nearbyId}
+          activeId={activeId}
+          visitedIds={visitedIds}
+          windowGlow={lighting.windowGlow}
+          lanternGlow={lighting.lanternGlow}
+          reducedMotion={reducedMotion}
+          onSelectLocation={onSelectLocation}
+          onFountainSplash={onCuteChirp}
+        />
+
+        <VillageFloraAndCreatures
+          reducedMotion={reducedMotion}
+          windSpeedKmh={windSpeedKmh}
+          showButterflies={showButterflies}
+          lanternGlow={lighting.lanternGlow}
+          collectedStars={collectedStars}
+          onCollectStar={onCollectStar}
+          onCuteChirp={onCuteChirp}
+        />
+
+        <WeatherEffects3D
+          scrollT={scrollT}
+          condition={weatherCondition}
+          windSpeedKmh={windSpeedKmh}
+          lighting={lighting}
+          reducedMotion={reducedMotion}
+        />
+
+        <SceneReadyNotifier onReady={onReady} />
+      </Suspense>
+    </Canvas>
+  );
+}

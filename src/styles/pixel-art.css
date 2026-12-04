@@ -1,0 +1,245 @@
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Vibrant 16-bit cream dialogue box with warm wood & dark outline */
+.rpg-panel {
+  background-color: #FFF2D5;
+  border: 4px solid #493323;
+  box-shadow:
+    inset 0 0 0 3px #F4C542,
+    inset 0 0 0 6px #8B542F,
+    6px 6px 0 0 rgba(42, 26, 16, 0.85);
+}
+
+.rpg-hud-pill {
+  background-color: #FFF2D5;
+  border: 3px solid #493323;
+  box-shadow:
+    inset 0 0 0 2px #F4C542,
+    4px 4px 0 0 #493323;
+}
+
+.pixel-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 3px solid #493323;
+  box-shadow: 3px 3px 0 0 #493323;
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 #493323;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 0 #493323;
+}
+
+.pixel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Rich warm wood signboard */
+.wooden-sign {
+  background-color: #8B542F;
+  color: #FFF2D5;
+  border: 3px solid #493323;
+  box-shadow:
+    inset 0 2px 0 0 #B37245,
+    inset 0 -2px 0 0 #663B1E,
+    0 4px 0 0 rgba(42, 26, 16, 0.45);
+}
+
+@keyframes pixel-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes flower-sway {
+  0%, 100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes grass-sway {
+  0%, 100% {
+    transform: skewX(-4deg);
+  }
+  50% {
+    transform: skewX(4deg);
+  }
+}
+
+@keyframes sparkle-pop {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes prompt-bounce {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pond-shimmer {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes bee-orbit {
+  0% {
+    transform: translate(0px, 0px);
+  }
+  25% {
+    transform: translate(12px, -8px);
+  }
+  50% {
+    transform: translate(0px, -13px);
+  }
+  75% {
+    transform: translate(-12px, -6px);
+  }
+  100% {
+    transform: translate(0px, 0px);
+  }
+}
+
+@keyframes bird-glide {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  50% {
+    transform: translate(26px, -8px);
+  }
+}
+
+@keyframes rabbit-idle-hop {
+  0%, 78%, 100% {
+    transform: translateY(0px);
+  }
+  84% {
+    transform: translateY(-7px);
+  }
+  91% {
+    transform: translateY(0px);
+  }
+}
+
+.animate-pixel-float {
+  animation: pixel-float 3s ease-in-out infinite;
+}
+
+.animate-flower-sway {
+  animation: flower-sway 3.5s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-grass-sway {
+  animation: grass-sway 3s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-sparkle-pop {
+  animation: sparkle-pop 2.1s ease-in-out infinite;
+}
+
+.animate-prompt-bounce {
+  animation: prompt-bounce 1.2s ease-in-out infinite;
+}
+
+.animate-pond-shimmer {
+  animation: pond-shimmer 2.4s ease-in-out infinite;
+}
+
+.animate-bee-orbit {
+  animation: bee-orbit 3.8s ease-in-out infinite;
+}
+
+.animate-bird-glide {
+  animation: bird-glide 6.5s ease-in-out infinite;
+}
+
+.animate-rabbit-idle {
+  animation: rabbit-idle-hop 4.2s ease-in-out infinite;
+}
+
+@keyframes tree-breeze {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes petal-drift {
+  0% {
+    transform: translate(0px, -12px) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(26px, 54px) rotate(160deg);
+    opacity: 0;
+  }
+}
+
+@keyframes water-jet {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(-2px) scaleY(1.15);
+    opacity: 1;
+  }
+}
+
+.animate-tree-breeze {
+  animation: tree-breeze 4.8s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-petal-drift {
+  animation: petal-drift 6.2s linear infinite;
+}
+
+.animate-water-jet {
+  animation: water-jet 0.85s ease-in-out infinite;
+  transform-origin: bottom center;
+}

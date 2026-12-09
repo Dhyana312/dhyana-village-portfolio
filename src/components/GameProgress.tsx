@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
+import { downloadResumeWithTracking } from '../utils/analytics';
 
 interface GameProgressProps {
   visitedIds: LocationId[];
@@ -233,30 +234,35 @@ export function GameProgress({
                 <span>Return to Village Entrance</span>
               </button>
 
-              <a
-                href="/resume/Dhyana_Dave_Resume.pdf"
-                download="Dhyana_Dave_Resume.pdf"
-                onClick={() => setMenuOpen(false)}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void downloadResumeWithTracking('quick_explore');
+                }}
                 className="pixel-btn mt-1.5 w-full bg-[#F4C542] px-3 py-1.5 text-xs font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download Resume PDF</span>
-              </a>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
       {/* Direct Resume PDF Download Button */}
-      <a
-        href="/resume/Dhyana_Dave_Resume.pdf"
-        download="Dhyana_Dave_Resume.pdf"
+      <button
+        type="button"
+        onClick={() => {
+          void downloadResumeWithTracking('top_bar');
+        }}
         className="pixel-btn pointer-events-auto bg-[#36A852] px-3 py-2 text-xs font-bold text-[#FFF2D5] hover:bg-[#21833C]"
         title="Download Dhyana Dave Resume PDF"
       >
         <Download className="h-3.5 w-3.5" />
         <span>Resume</span>
-      </a>
+      </button>
 
       {/* Sound Toggle (all sound effects & warm cozy vibe music) */}
       <button

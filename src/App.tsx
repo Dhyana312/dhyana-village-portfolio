@@ -1,5 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { GameWorld } from './components/GameWorld';
+
+const LazyAdminDashboard = lazy(() =>
+  import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
 
 export function App() {
   return (
@@ -12,6 +17,14 @@ export function App() {
         <Route path="/projects" element={<GameWorld initialLocationId="projects" />} />
         <Route path="/education" element={<GameWorld initialLocationId="education" />} />
         <Route path="/connect" element={<GameWorld initialLocationId="connect" />} />
+        <Route
+          path="/admin"
+          element={
+            <Suspense fallback={<div className="min-h-screen bg-[#FFF2D5]" />}>
+              <LazyAdminDashboard />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

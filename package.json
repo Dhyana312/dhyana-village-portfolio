@@ -12,12 +12,15 @@
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@types/three": "^0.187.0",
+    "@vercel/functions": "^3.12.2",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
+    "resend": "^6.43.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

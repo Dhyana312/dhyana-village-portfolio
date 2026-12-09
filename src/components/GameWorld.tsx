@@ -12,6 +12,7 @@ import {
 } from './VillageOverlays';
 import { isWebGLAvailable } from '../utils/webglCheck';
 import { soundEngine } from '../utils/soundEffects';
+import { trackPortfolioVisit, trackSectionView } from '../utils/analytics';
 import {
   WEATHER_REFRESH_MS,
   fetchOpenMeteoWeather,
@@ -161,6 +162,16 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     return soundEngine.subscribeAwaitingGesture(setAwaitingAudioUnlock);
   }, []);
 
+  useEffect(() => {
+    trackPortfolioVisit();
+  }, []);
+
+  useEffect(() => {
+    if (nearbyId) {
+      trackSectionView(nearbyId);
+    }
+  }, [nearbyId]);
+
   const markVisited = useCallback((id: LocationId) => {
     setVisitedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   }, []);
@@ -169,6 +180,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     (loc: VillageLocation) => {
       const wasNew = !visitedIds.includes(loc.id);
       markVisited(loc.id);
+      trackSectionView(loc.id);
       setActiveDialogueLoc(loc);
       setCurrentLocationId(loc.id);
       setNearbyId(loc.id);

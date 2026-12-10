@@ -422,11 +422,11 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
           )}
 
           {scrollT < 0.03 && !activeDialogueLoc && sceneReady && (
-            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
-              <div className="rpg-hud-pill animate-prompt-bounce px-2.5 py-1.5 text-center sm:px-4 sm:py-2">
-                <span className="font-pixel-label text-[6.5px] leading-relaxed text-[#493323] sm:text-[8px] lg:text-[9px]">
+            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
+              <div className="rpg-hud-pill animate-prompt-bounce px-3 py-1.5 text-center sm:px-4 sm:py-2">
+                <span className="whitespace-nowrap font-pixel-label text-[7px] leading-relaxed text-[#493323] sm:text-[8px] lg:text-[9px]">
                   {isMobile
-                    ? '↓ SWIPE UP TO WALK · TAP ANY COTTAGE ↓'
+                    ? '↓ SWIPE TO WALK · TAP COTTAGE ↓'
                     : '↓ SCROLL TO EXPLORE VILLAGE · CLICK ANY COTTAGE ↓'}
                 </span>
               </div>

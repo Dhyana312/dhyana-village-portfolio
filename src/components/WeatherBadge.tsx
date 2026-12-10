@@ -174,8 +174,10 @@ export function WeatherBadge({
             {weather.temperatureC}°C{' '}
             <span className="hidden sm:inline">
               <span className="text-[#8B542F]">|</span> {conditionLabel}{' '}
+              <span className="text-[#8B542F]">|</span>{' '}
             </span>
-            <span className="text-[#8B542F]">|</span> ~{weather.location.city}
+            <span className="sm:hidden text-[#8B542F]">· </span>
+            ~{weather.location.city}
           </span>
         ) : (
           <span className="truncate">

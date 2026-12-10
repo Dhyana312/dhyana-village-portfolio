@@ -60,12 +60,12 @@ function ScrollCameraRig({
     // Continuous aspect-aware vertical FOV so narrow portrait, tablet, landscape phone, and ultrawide screens all frame the village cleanly
     let desiredFov = 44;
     if (aspect < 1.5) {
-      const targetHorizHalfTan = THREE.MathUtils.lerp(0.646, 0.72, narrowFactor);
-      const neededVertHalfTan = targetHorizHalfTan / Math.max(0.38, aspect);
+      const targetHorizHalfTan = THREE.MathUtils.lerp(0.646, 0.58, narrowFactor);
+      const neededVertHalfTan = targetHorizHalfTan / Math.max(0.4, aspect);
       desiredFov = THREE.MathUtils.clamp(
         THREE.MathUtils.radToDeg(2 * Math.atan(neededVertHalfTan)),
         44,
-        76
+        68
       );
     } else if (isShortLandscape) {
       desiredFov = 52;
@@ -94,32 +94,33 @@ function ScrollCameraRig({
     const openBlend = Math.min(1, t / 0.07);
     const smoothBlend = openBlend * openBlend * (3 - 2 * openBlend);
 
-    const openCamX = THREE.MathUtils.lerp(-1.8, -2.35, narrowFactor);
+    // Keep camera close and low on portrait phones so Dhyana, Welcome Board, and cottages fill the frame without empty sky/grass voids
+    const openCamX = THREE.MathUtils.lerp(-1.8, -2.5, narrowFactor);
     const openCamY = isShortLandscape
-      ? 5.6
-      : THREE.MathUtils.lerp(6.2, 10.6, narrowFactor);
+      ? 5.2
+      : THREE.MathUtils.lerp(6.2, 4.9, narrowFactor);
     const openCamZ = isShortLandscape
-      ? 55.0
-      : THREE.MathUtils.lerp(53.5, 67.5, narrowFactor);
+      ? 53.5
+      : THREE.MathUtils.lerp(53.5, 58.2, narrowFactor);
 
-    const openLookX = THREE.MathUtils.lerp(-1.6, -2.35, narrowFactor);
-    const openLookY = 1.75;
-    const openLookZ = 36.5;
+    const openLookX = THREE.MathUtils.lerp(-1.6, -2.6, narrowFactor);
+    const openLookY = THREE.MathUtils.lerp(1.75, 2.0, narrowFactor);
+    const openLookZ = THREE.MathUtils.lerp(36.5, 37.5, narrowFactor);
 
     const desktopTrailX = charPoint.x * 0.55 + lookAhead.x * 0.45;
-    const portraitTrailX = charPoint.x * 1.32;
+    const portraitTrailX = charPoint.x * 1.38;
     const trailCamX = isNarrow
       ? THREE.MathUtils.lerp(desktopTrailX, portraitTrailX, narrowFactor)
       : desktopTrailX;
     const trailCamY = isShortLandscape
-      ? 5.6
-      : THREE.MathUtils.lerp(6.1, 10.8, narrowFactor);
+      ? 5.2
+      : THREE.MathUtils.lerp(6.1, 5.3, narrowFactor);
     const trailCamZ =
       charPoint.z +
-      (isShortLandscape ? 12.2 : THREE.MathUtils.lerp(11.4, 25.5, narrowFactor));
+      (isShortLandscape ? 11.8 : THREE.MathUtils.lerp(11.4, 18.8, narrowFactor));
 
     const trailLookX = trailCamX;
-    const trailLookY = 1.65;
+    const trailLookY = THREE.MathUtils.lerp(1.65, 1.9, narrowFactor);
     const trailLookZ = charPoint.z - 5.0;
 
     const desiredPos = new THREE.Vector3(
@@ -267,7 +268,7 @@ export function VillageScene3D({
     lighting.phase !== 'evening';
 
     const aspectRatio = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.5;
-    const initialFov = aspectRatio < 1.0 ? 68 : 44;
+    const initialFov = aspectRatio < 1.0 ? 64 : 44;
 
     return (
     <Canvas

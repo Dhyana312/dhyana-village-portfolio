@@ -107,6 +107,12 @@ export function GameProgress({
       ? `0${current.order}/06 · ${current.signboard}`
       : 'ENTRANCE · SCROLL TO EXPLORE';
 
+  const compactStatusText = isOnBridge
+    ? 'BRIDGE CROSSING'
+    : current
+      ? `0${current.order}/06 · ${current.signboard}`
+      : 'VILLAGE ENTRANCE';
+
   return (
     <div className="pointer-events-none flex w-full flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
       {/* Row 1 on mobile/tablet: Weather Pill (left) + Quick Explore, Resume & Sound (right) */}
@@ -121,13 +127,13 @@ export function GameProgress({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              className="pixel-btn min-h-[34px] bg-[#F4C542] px-2 py-1.5 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+              className="pixel-btn min-h-[34px] bg-[#F4C542] px-2 py-1 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
             >
               <Compass className="h-3.5 w-3.5 shrink-0" />
               <span className="sm:hidden">Explore</span>
               <span className="hidden sm:inline">Quick Explore</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                className={`hidden h-3.5 w-3.5 shrink-0 transition-transform duration-150 sm:inline ${
                   menuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -271,7 +277,10 @@ export function GameProgress({
 
       {/* Compact RPG Village Destination & Progress HUD */}
       <div className="rpg-hud-pill pointer-events-auto flex w-full flex-nowrap items-center justify-between gap-2 px-2.5 py-1 sm:w-fit sm:self-end sm:gap-2.5 sm:px-3 sm:py-2 lg:order-2 lg:self-auto">
-        <span className="min-w-0 truncate font-pixel-label text-[7px] text-[#8B542F] sm:text-[9px]">
+        <span className="min-w-0 truncate font-pixel-label text-[7px] text-[#8B542F] sm:hidden">
+          {compactStatusText}
+        </span>
+        <span className="hidden min-w-0 truncate font-pixel-label text-[8px] text-[#8B542F] sm:inline sm:text-[9px]">
           {statusText}
         </span>
 

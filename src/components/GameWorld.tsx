@@ -192,12 +192,8 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   );
 
   useEffect(() => {
-    if (webGLSupported && !sceneReady) {
-      soundEngine.startLoadingSound();
-    } else {
-      soundEngine.finishLoadingSound();
-    }
-  }, [webGLSupported, sceneReady]);
+    soundEngine.startAmbience();
+  }, []);
 
   useEffect(() => {
     soundEngine.setEnabled(soundEnabled);

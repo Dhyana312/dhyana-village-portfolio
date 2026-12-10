@@ -1,47 +1,23 @@
 /**
- * Audio engine combining the loading chime WAV, forest ambience background MP3,
+ * Audio engine for continuous forest ambience background MP3
  * and smooth, light Web Audio chimes & gentle footsteps.
  */
 class CozySoundEngine {
   private ctx: AudioContext | null = null;
   private bus: AudioNode | null = null;
-  private loadingAudio: HTMLAudioElement | null = null;
   private forestAudio: HTMLAudioElement | null = null;
   private enabled = true;
-  private isCurrentlyLoading = false;
-  private loadingSoundDelivered = false;
-  private pendingLoadingChime = false;
-  private forestUnlocked = false;
-  private loadingPlayInFlight = false;
+  private ambienceRequested = false;
   private forestPlayInFlight = false;
   private fadeFrameId: number | null = null;
-  private awaitingGesture = false;
   private unlockListenersAttached = false;
-  private gestureListeners = new Set<(awaiting: boolean) => void>();
   private stepToggle = 0;
 
   constructor() {
     if (typeof window !== 'undefined') {
-      // Begin downloading & buffering both tracks immediately at boot so reload playback has zero cold fetch delay.
-      this.ensureLoadingAudio();
+      // Begin downloading & buffering forest ambience immediately at boot for minimal latency.
       this.ensureForestAudio();
     }
-  }
-
-  private setAwaitingGesture(next: boolean): void {
-    if (this.awaitingGesture === next) return;
-    this.awaitingGesture = next;
-    for (const cb of this.gestureListeners) {
-      cb(next);
-    }
-  }
-
-  public subscribeAwaitingGesture(cb: (awaiting: boolean) => void): () => void {
-    this.gestureListeners.add(cb);
-    cb(this.awaitingGesture);
-    return () => {
-      this.gestureListeners.delete(cb);
-    };
   }
 
   private ensureAudioGraph(): { ctx: AudioContext; bus: AudioNode } | null {
@@ -68,18 +44,6 @@ class CozySoundEngine {
     }
 
     return this.bus ? { ctx: this.ctx, bus: this.bus } : null;
-  }
-
-  private ensureLoadingAudio(): HTMLAudioElement | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.loadingAudio) {
-      const audio = new Audio('/sounds/loading-chime.wav');
-      audio.volume = 0.55;
-      audio.preload = 'auto';
-      audio.load();
-      this.loadingAudio = audio;
-    }
-    return this.loadingAudio;
   }
 
   private ensureForestAudio(): HTMLAudioElement | null {
@@ -129,34 +93,6 @@ class CozySoundEngine {
     this.fadeFrameId = window.requestAnimationFrame(step);
   }
 
-  /**
-   * Keep forestAudio silently running while loading chime plays after a user gesture,
-   * so finishLoadingSound unmutes and fades in instantaneously with zero browser re-block or delay.
-   */
-  private unlockForestSilently(audio: HTMLAudioElement | null): void {
-    if (!audio || !audio.paused || this.forestPlayInFlight) return;
-    this.forestPlayInFlight = true;
-    this.cancelForestFade();
-    audio.muted = true;
-    audio.volume = 0;
-    void audio
-      .play()
-      .then(() => {
-        this.forestPlayInFlight = false;
-        this.forestUnlocked = true;
-        if (!this.isCurrentlyLoading && this.enabled) {
-          if (audio.readyState >= 1) audio.currentTime = 0;
-          audio.muted = false;
-          this.fadeForestVolume(0.42, 420);
-        }
-      })
-      .catch(() => {
-        this.forestPlayInFlight = false;
-        audio.muted = false;
-        audio.volume = 0.42;
-      });
-  }
-
   public unlockAndPlayFromGesture = (ev?: Event): void => {
     if (
       ev?.target instanceof Element &&
@@ -166,7 +102,6 @@ class CozySoundEngine {
     }
 
     if (!this.enabled) {
-      this.setAwaitingGesture(false);
       this.detachUnlockListeners();
       return;
     }
@@ -175,18 +110,9 @@ class CozySoundEngine {
       void this.ctx.resume().catch(() => {});
     }
 
-    if (!this.loadingSoundDelivered && (this.isCurrentlyLoading || this.pendingLoadingChime)) {
-      this.playLoadingAudioElement();
+    if (this.ambienceRequested) {
+      this.playForestAudioElement();
     }
-
-    if (this.isCurrentlyLoading) {
-      if (!this.forestUnlocked) {
-        this.unlockForestSilently(this.ensureForestAudio());
-      }
-      return;
-    }
-
-    this.playForestAudioElement();
   };
 
   private attachUnlockListeners(): void {
@@ -239,53 +165,17 @@ class CozySoundEngine {
     window.removeEventListener('wheel', this.unlockAndPlayFromGesture, { capture: true });
   }
 
-  private playLoadingAudioElement(): void {
-    const loading = this.ensureLoadingAudio();
-    if (!loading || !this.enabled || this.loadingSoundDelivered || this.loadingPlayInFlight) {
-      return;
-    }
-    this.loadingPlayInFlight = true;
-    this.loadingSoundDelivered = true;
-    this.pendingLoadingChime = false;
-    if (loading.readyState >= 1) {
-      loading.currentTime = 0;
-    }
-    void loading
-      .play()
-      .then(() => {
-        this.loadingPlayInFlight = false;
-        this.setAwaitingGesture(false);
-        if (!this.isCurrentlyLoading && this.forestUnlocked) {
-          this.detachUnlockListeners();
-        }
-      })
-      .catch(() => {
-        this.loadingPlayInFlight = false;
-        this.loadingSoundDelivered = false;
-        this.pendingLoadingChime = true;
-        if (this.enabled) {
-          this.setAwaitingGesture(true);
-          this.attachUnlockListeners();
-        }
-      });
-  }
-
   private playForestAudioElement(): void {
     const forest = this.ensureForestAudio();
     if (!forest || !this.enabled) return;
     if (!forest.paused) {
       if (forest.muted) {
-        if (forest.readyState >= 1) forest.currentTime = 0;
         forest.muted = false;
-        this.fadeForestVolume(0.42, 420);
-      } else if (forest.volume < 0.4) {
+      }
+      if (forest.volume < 0.4) {
         this.fadeForestVolume(0.42, 350);
       }
-      this.forestUnlocked = true;
-      if (this.loadingSoundDelivered) {
-        this.setAwaitingGesture(false);
-        this.detachUnlockListeners();
-      }
+      this.detachUnlockListeners();
       return;
     }
 
@@ -297,18 +187,13 @@ class CozySoundEngine {
       .play()
       .then(() => {
         this.forestPlayInFlight = false;
-        this.forestUnlocked = true;
         this.fadeForestVolume(0.42, 420);
-        this.setAwaitingGesture(false);
-        if (this.loadingSoundDelivered) {
-          this.detachUnlockListeners();
-        }
+        this.detachUnlockListeners();
       })
       .catch(() => {
         this.forestPlayInFlight = false;
         if (this.enabled) {
           forest.volume = 0.42;
-          this.setAwaitingGesture(true);
           this.attachUnlockListeners();
         }
       });
@@ -318,16 +203,8 @@ class CozySoundEngine {
     return this.enabled;
   }
 
-  public startLoadingSound(): void {
-    this.isCurrentlyLoading = true;
-    this.loadingSoundDelivered = false;
-    this.pendingLoadingChime = true;
-    if (!this.enabled) return;
-    this.playLoadingAudioElement();
-  }
-
-  public finishLoadingSound(): void {
-    this.isCurrentlyLoading = false;
+  public startAmbience(): void {
+    this.ambienceRequested = true;
     if (!this.enabled) return;
     this.playForestAudioElement();
   }
@@ -336,37 +213,22 @@ class CozySoundEngine {
     this.enabled = next;
 
     if (next) {
-      if (this.isCurrentlyLoading) {
-        this.playLoadingAudioElement();
-      } else {
-        if (this.pendingLoadingChime && !this.loadingSoundDelivered) {
-          this.playLoadingAudioElement();
-        }
-        this.playForestAudioElement();
-      }
+      this.ambienceRequested = true;
+      this.playForestAudioElement();
     } else {
       this.cancelForestFade();
-      this.loadingPlayInFlight = false;
       this.forestPlayInFlight = false;
-      this.setAwaitingGesture(false);
       this.detachUnlockListeners();
       this.forestAudio?.pause();
-      this.loadingAudio?.pause();
     }
   }
 
   public teardown(): void {
     this.cancelForestFade();
-    this.isCurrentlyLoading = false;
-    this.loadingSoundDelivered = false;
-    this.pendingLoadingChime = false;
-    this.forestUnlocked = false;
-    this.loadingPlayInFlight = false;
+    this.ambienceRequested = false;
     this.forestPlayInFlight = false;
-    this.setAwaitingGesture(false);
     this.detachUnlockListeners();
     this.forestAudio?.pause();
-    this.loadingAudio?.pause();
   }
 
   private playWarmVoice(

@@ -343,8 +343,6 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
           soundEnabled={soundEnabled}
           leftSlot={
             <WeatherBadge
-              browserTime={browserTime}
-              weather={weather}
               activePreset={devPreset}
               onSelectPreset={setDevPreset}
               onRefreshWeather={() => {

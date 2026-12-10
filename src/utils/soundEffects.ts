@@ -1,16 +1,16 @@
 /**
  * Audio engine combining the loading chime WAV, forest ambience background MP3,
- * popup chime WAV, and gentle synthesized footsteps & creature chirps.
+ * and smooth, light Web Audio chimes & gentle footsteps.
  */
 class CozySoundEngine {
   private ctx: AudioContext | null = null;
   private bus: AudioNode | null = null;
   private loadingAudio: HTMLAudioElement | null = null;
   private forestAudio: HTMLAudioElement | null = null;
-  private popupAudio: HTMLAudioElement | null = null;
   private enabled = true;
   private isCurrentlyLoading = false;
-  private loadingSoundPlayed = false;
+  private loadingSoundDelivered = false;
+  private pendingLoadingChime = false;
   private forestUnlocked = false;
   private awaitingGesture = false;
   private unlockListenersAttached = false;
@@ -75,22 +75,11 @@ class CozySoundEngine {
     if (!this.forestAudio) {
       const audio = new Audio('/sounds/forest-ambience.mp3');
       audio.loop = true;
-      audio.volume = 0.45;
+      audio.volume = 0.42;
       audio.preload = 'auto';
       this.forestAudio = audio;
     }
     return this.forestAudio;
-  }
-
-  private ensurePopupAudio(): HTMLAudioElement | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.popupAudio) {
-      const audio = new Audio('/sounds/popup-chime.wav');
-      audio.volume = 0.52;
-      audio.preload = 'auto';
-      this.popupAudio = audio;
-    }
-    return this.popupAudio;
   }
 
   /** Silently prime forestAudio inside a user gesture so finishLoadingSound can play it immediately later. */
@@ -128,14 +117,14 @@ class CozySoundEngine {
       void this.ctx.resume().catch(() => {});
     }
 
+    if (!this.loadingSoundDelivered && (this.isCurrentlyLoading || this.pendingLoadingChime)) {
+      this.playLoadingAudioElement();
+    }
+
     if (this.isCurrentlyLoading) {
-      if (!this.loadingSoundPlayed) {
-        this.playLoadingAudioElement();
-      }
-      // Prime forest & popup audio inside this same click so trail music starts seamlessly after load
+      // Prime forest audio inside this same gesture so main forest ambience begins smoothly after load
       if (!this.forestUnlocked) {
         this.primeAudioElement(this.ensureForestAudio());
-        this.primeAudioElement(this.ensurePopupAudio());
         this.forestUnlocked = true;
       }
       return;
@@ -151,6 +140,10 @@ class CozySoundEngine {
       capture: true,
       passive: true,
     });
+    window.addEventListener('pointerup', this.unlockAndPlayFromGesture, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener('mousedown', this.unlockAndPlayFromGesture, {
       capture: true,
       passive: true,
@@ -160,6 +153,10 @@ class CozySoundEngine {
       passive: true,
     });
     window.addEventListener('touchstart', this.unlockAndPlayFromGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('touchend', this.unlockAndPlayFromGesture, {
       capture: true,
       passive: true,
     });
@@ -177,17 +174,20 @@ class CozySoundEngine {
     if (typeof window === 'undefined' || !this.unlockListenersAttached) return;
     this.unlockListenersAttached = false;
     window.removeEventListener('pointerdown', this.unlockAndPlayFromGesture, { capture: true });
+    window.removeEventListener('pointerup', this.unlockAndPlayFromGesture, { capture: true });
     window.removeEventListener('mousedown', this.unlockAndPlayFromGesture, { capture: true });
     window.removeEventListener('click', this.unlockAndPlayFromGesture, { capture: true });
     window.removeEventListener('touchstart', this.unlockAndPlayFromGesture, { capture: true });
+    window.removeEventListener('touchend', this.unlockAndPlayFromGesture, { capture: true });
     window.removeEventListener('keydown', this.unlockAndPlayFromGesture, { capture: true });
     window.removeEventListener('wheel', this.unlockAndPlayFromGesture, { capture: true });
   }
 
   private playLoadingAudioElement(): void {
     const loading = this.ensureLoadingAudio();
-    if (!loading || !this.enabled || this.loadingSoundPlayed) return;
-    this.loadingSoundPlayed = true;
+    if (!loading || !this.enabled || this.loadingSoundDelivered) return;
+    this.loadingSoundDelivered = true;
+    this.pendingLoadingChime = false;
     loading.currentTime = 0;
     void loading
       .play()
@@ -195,7 +195,8 @@ class CozySoundEngine {
         this.setAwaitingGesture(false);
       })
       .catch(() => {
-        this.loadingSoundPlayed = false;
+        this.loadingSoundDelivered = false;
+        this.pendingLoadingChime = true;
         if (this.enabled) {
           this.setAwaitingGesture(true);
           this.attachUnlockListeners();
@@ -208,8 +209,10 @@ class CozySoundEngine {
     if (!forest || !this.enabled) return;
     if (!forest.paused) {
       this.forestUnlocked = true;
-      this.setAwaitingGesture(false);
-      this.detachUnlockListeners();
+      if (this.loadingSoundDelivered) {
+        this.setAwaitingGesture(false);
+        this.detachUnlockListeners();
+      }
       return;
     }
 
@@ -219,7 +222,9 @@ class CozySoundEngine {
       .then(() => {
         this.forestUnlocked = true;
         this.setAwaitingGesture(false);
-        this.detachUnlockListeners();
+        if (this.loadingSoundDelivered) {
+          this.detachUnlockListeners();
+        }
       })
       .catch(() => {
         if (this.enabled) {
@@ -235,6 +240,8 @@ class CozySoundEngine {
 
   public startLoadingSound(): void {
     this.isCurrentlyLoading = true;
+    this.loadingSoundDelivered = false;
+    this.pendingLoadingChime = true;
     if (!this.enabled) return;
     this.playLoadingAudioElement();
   }
@@ -249,10 +256,12 @@ class CozySoundEngine {
     this.enabled = next;
 
     if (next) {
-      this.ensurePopupAudio();
       if (this.isCurrentlyLoading) {
         this.playLoadingAudioElement();
       } else {
+        if (this.pendingLoadingChime && !this.loadingSoundDelivered) {
+          this.playLoadingAudioElement();
+        }
         this.playForestAudioElement();
       }
     } else {
@@ -260,18 +269,17 @@ class CozySoundEngine {
       this.detachUnlockListeners();
       this.forestAudio?.pause();
       this.loadingAudio?.pause();
-      this.popupAudio?.pause();
     }
   }
 
   public teardown(): void {
     this.isCurrentlyLoading = false;
-    this.loadingSoundPlayed = false;
+    this.loadingSoundDelivered = false;
+    this.pendingLoadingChime = false;
     this.setAwaitingGesture(false);
     this.detachUnlockListeners();
     this.forestAudio?.pause();
     this.loadingAudio?.pause();
-    this.popupAudio?.pause();
   }
 
   private playWarmVoice(
@@ -303,14 +311,13 @@ class CozySoundEngine {
     osc.stop(now + duration + 0.05);
   }
 
+  /** Smooth, light pastel two-note chime when opening any cottage or card popup. */
   public playPopupChime(): void {
     if (!this.enabled) return;
-    const popup = this.ensurePopupAudio();
-    if (!popup) return;
-    popup.currentTime = 0;
-    void popup.play().catch(() => {
-      // Fallback chime if audio play is interrupted
-    });
+    this.playWarmVoice(587.33, 0.22, 'sine', 0.048, 0.025);
+    window.setTimeout(() => {
+      this.playWarmVoice(783.99, 0.3, 'sine', 0.04, 0.03);
+    }, 65);
   }
 
   public playStep(): void {

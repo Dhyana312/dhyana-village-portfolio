@@ -81,8 +81,6 @@ export function GameProgress({
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const current = villageLocations.find((l) => l.id === currentLocationId);
-
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -101,25 +99,12 @@ export function GameProgress({
     };
   }, [menuOpen]);
 
-  const statusText = isOnBridge
-    ? 'WOODEN BRIDGE · TRAIL CROSSING'
-    : current
-      ? `0${current.order}/06 · ${current.signboard}`
-      : 'ENTRANCE · SCROLL TO EXPLORE';
-
-  const compactStatusText = isOnBridge
-    ? 'BRIDGE CROSSING'
-    : current
-      ? `0${current.order}/06 · ${current.signboard}`
-      : 'VILLAGE ENTRANCE';
-
   return (
-    <div className="pointer-events-none flex w-full flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-      {/* Row 1 on mobile/tablet: Weather Pill (left) + Quick Explore, Resume & Sound (right) */}
-      <div className="flex w-full items-center justify-between gap-1.5 lg:contents">
-        <div className="min-w-0 shrink lg:order-1 lg:mr-auto">{leftSlot}</div>
+    <div className="pointer-events-none flex w-full items-center justify-between gap-1.5 sm:gap-3">
+      {/* Left Weather Pill + Right Quick Explore, Resume & Sound */}
+      <div className="min-w-0 shrink">{leftSlot}</div>
 
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:order-3">
+      <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Quick Explore Button + Dropdown with Details of Each House */}
           <div ref={dropdownRef} className="relative">
             <button
@@ -148,7 +133,7 @@ export function GameProgress({
                   transition={{ duration: 0.15 }}
                   role="menu"
                   aria-label="Quick Explore Houses"
-                  className="rpg-panel fixed inset-x-2.5 top-[5.75rem] z-50 max-h-[68dvh] overflow-y-auto p-2.5 sm:inset-x-auto sm:top-[5.25rem] sm:right-4 sm:w-96 lg:absolute lg:inset-x-auto lg:top-auto lg:right-0 lg:mt-2 lg:max-h-[78vh]"
+                  className="rpg-panel fixed inset-x-2.5 top-[3.5rem] z-50 max-h-[72dvh] overflow-y-auto p-2.5 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 sm:max-h-[78vh]"
                 >
                 <div className="mb-2 flex items-center justify-between border-b-2 border-[#493323]/20 px-1.5 pb-1.5">
                   <span className="font-pixel-label text-[8px] text-[#8B542F]">
@@ -273,39 +258,6 @@ export function GameProgress({
             )}
           </button>
         </div>
-      </div>
-
-      {/* Compact RPG Village Destination & Progress HUD */}
-      <div className="rpg-hud-pill pointer-events-auto flex w-full flex-nowrap items-center justify-between gap-2 px-2.5 py-1 sm:w-fit sm:self-end sm:gap-2.5 sm:px-3 sm:py-2 lg:order-2 lg:self-auto">
-        <span className="min-w-0 truncate font-pixel-label text-[7px] text-[#8B542F] sm:hidden">
-          {compactStatusText}
-        </span>
-        <span className="hidden min-w-0 truncate font-pixel-label text-[8px] text-[#8B542F] sm:inline sm:text-[9px]">
-          {statusText}
-        </span>
-
-        <div
-          className="flex shrink-0 items-center gap-0.5 border-l-2 border-[#493323]/25 pl-2 sm:gap-1 sm:pl-2.5"
-          aria-label={`Explored ${visitedIds.length} of ${villageLocations.length} locations`}
-        >
-          {villageLocations.map((loc) => {
-            const visited = visitedIds.includes(loc.id);
-            return (
-              <span
-                key={loc.id}
-                title={`${loc.title}${visited ? ' (Explored)' : ' (Unexplored)'}`}
-                className={`text-xs leading-none sm:text-sm ${visited ? 'text-[#F47745]' : 'text-[#493323]/25'
-                  }`}
-              >
-                ★
-              </span>
-            );
-          })}
-          <span className="ml-1 font-pixel-label text-[7px] text-[#493323] sm:text-[8px]">
-            {visitedIds.length}/{villageLocations.length}
-          </span>
-        </div>
-      </div>
     </div>
   );
 }

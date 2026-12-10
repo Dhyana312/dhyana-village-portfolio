@@ -375,7 +375,11 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
       {webGLSupported ? (
         <>
-          <VillageLoadingScreen visible={!sceneReady} />
+          <VillageLoadingScreen
+            visible={!sceneReady}
+            awaitingAudioUnlock={soundEnabled && awaitingAudioUnlock}
+            onEnableAudio={() => soundEngine.unlockAndPlayFromGesture()}
+          />
 
           <div
             className="fixed inset-0 z-10 h-[100dvh] w-full overflow-hidden"

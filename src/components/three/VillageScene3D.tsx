@@ -234,7 +234,7 @@ interface VillageScene3DProps {
 
 function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
   useEffect(() => {
-    const id = window.setTimeout(onReady, 1200);
+    const id = window.setTimeout(onReady, 900);
     return () => window.clearTimeout(id);
   }, [onReady]);
   return null;

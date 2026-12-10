@@ -156,11 +156,6 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   const [visitedIds, setVisitedIds] = useState<LocationId[]>([]);
   const [collectedStars, setCollectedStars] = useState<string[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [awaitingAudioUnlock, setAwaitingAudioUnlock] = useState(false);
-
-  useEffect(() => {
-    return soundEngine.subscribeAwaitingGesture(setAwaitingAudioUnlock);
-  }, []);
 
   useEffect(() => {
     trackPortfolioVisit();
@@ -375,11 +370,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
       {webGLSupported ? (
         <>
-          <VillageLoadingScreen
-            visible={!sceneReady}
-            awaitingAudioUnlock={soundEnabled && awaitingAudioUnlock}
-            onEnableAudio={() => soundEngine.unlockAndPlayFromGesture()}
-          />
+          <VillageLoadingScreen visible={!sceneReady} />
 
           <div
             className="fixed inset-0 z-10 h-[100dvh] w-full overflow-hidden"
@@ -412,18 +403,6 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             aria-hidden="true"
             className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
-
-          {soundEnabled && awaitingAudioUnlock && sceneReady && (
-            <div className="pointer-events-none fixed bottom-14 left-1/2 z-30 w-[calc(100%-1rem)] max-w-xs -translate-x-1/2 text-center sm:bottom-16">
-              <button
-                type="button"
-                onClick={() => soundEngine.unlockAndPlayFromGesture()}
-                className="pixel-btn pointer-events-auto w-full bg-[#F4C542] px-3 py-2 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
-              >
-                <span>🔊 Tap anywhere to start village sound</span>
-              </button>
-            </div>
-          )}
 
           {scrollT < 0.03 && !activeDialogueLoc && sceneReady && (
             <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">

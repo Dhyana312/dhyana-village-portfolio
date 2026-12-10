@@ -4,15 +4,7 @@ import { villageLocations, type LocationId, type VillageLocation } from '../data
 import { personalInfo } from '../data/personalInfo';
 import { PixelCharacter } from './PixelCharacter';
 
-export function VillageLoadingScreen({
-  visible,
-  awaitingAudioUnlock = false,
-  onEnableAudio,
-}: {
-  visible: boolean;
-  awaitingAudioUnlock?: boolean;
-  onEnableAudio?: () => void;
-}) {
+export function VillageLoadingScreen({ visible }: { visible: boolean }) {
   return (
     <AnimatePresence>
       {visible && (
@@ -20,7 +12,6 @@ export function VillageLoadingScreen({
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35 }}
-          onClick={() => onEnableAudio?.()}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#36A852] p-4 text-center sm:p-6"
         >
           <div className="rpg-panel w-full max-w-md p-4 sm:p-6">
@@ -48,19 +39,6 @@ export function VillageLoadingScreen({
                 className="h-full bg-[#36A852]"
               />
             </div>
-
-            {awaitingAudioUnlock && onEnableAudio && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEnableAudio();
-                }}
-                className="pixel-btn mt-3 w-full bg-[#F4C542] px-3 py-1.5 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
-              >
-                <span>🔊 Tap to enable loading &amp; village sound</span>
-              </button>
-            )}
           </div>
         </motion.div>
       )}

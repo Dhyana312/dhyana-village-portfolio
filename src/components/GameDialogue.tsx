@@ -730,7 +730,7 @@ function ConnectContent() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
                 disabled={submitting}
-                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-xs text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60"
+                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60 sm:text-xs"
               />
             </div>
             <div>
@@ -746,7 +746,7 @@ function ConnectContent() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 disabled={submitting}
-                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-xs text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60"
+                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60 sm:text-xs"
               />
             </div>
             <div>
@@ -761,7 +761,7 @@ function ConnectContent() {
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Opportunity, collaboration, or hello"
                 disabled={submitting}
-                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-xs text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60"
+                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60 sm:text-xs"
               />
             </div>
             <div>
@@ -777,7 +777,7 @@ function ConnectContent() {
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Write a message for Dhyana..."
                 disabled={submitting}
-                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-xs text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60"
+                className="w-full border-2 border-[#493323] bg-[#FFF2D5] px-2.5 py-1.5 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] disabled:opacity-60 sm:text-xs"
               />
             </div>
             <button
@@ -830,7 +830,7 @@ export function GameDialogue({
   return (
     <AnimatePresence>
       {location && (
-        <div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-end md:inset-y-18 md:right-6 md:left-auto md:w-[520px] lg:w-[560px]">
+        <div className="pointer-events-none fixed inset-x-2 bottom-2 z-40 flex justify-end sm:inset-x-4 sm:bottom-4 md:inset-x-auto md:top-20 md:right-4 md:bottom-3 md:w-[min(480px,54vw)] lg:top-20 lg:right-6 lg:bottom-6 lg:w-[min(560px,46vw)] xl:w-[min(600px,42vw)]">
           <motion.div
             key={location.id}
             initial={{ opacity: 0, x: 32, y: 12, scale: 0.97 }}
@@ -840,19 +840,19 @@ export function GameDialogue({
             role="dialog"
             aria-modal="false"
             aria-labelledby="rpg-dialogue-heading"
-            className="rpg-panel pointer-events-auto flex max-h-[76vh] w-full flex-col overflow-hidden p-4 md:max-h-full sm:p-5"
+            className="rpg-panel pointer-events-auto flex max-h-[76dvh] w-full flex-col overflow-hidden p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:max-h-full sm:p-5"
           >
             {/* Header bar */}
-            <div className="mb-3 flex items-center justify-between gap-3 border-b-3 border-[#493323]/20 pb-3">
-              <div className="flex items-center gap-3">
-                <DhyanaPortrait size={58} className="hidden sm:flex" />
-                <div>
-                  <span className="inline-block border-2 border-[#493323] bg-[#F4C542] px-2 py-0.5 font-pixel-label text-[8px] text-[#493323]">
+            <div className="mb-3 flex items-center justify-between gap-2.5 border-b-3 border-[#493323]/20 pb-3 sm:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <DhyanaPortrait size={58} className="hidden shrink-0 sm:flex" />
+                <div className="min-w-0 flex-1">
+                  <span className="inline-block max-w-full break-words border-2 border-[#493323] bg-[#F4C542] px-2 py-0.5 font-pixel-label text-[7px] text-[#493323] sm:text-[8px]">
                     LOCATION 0{location.order} · {location.signboard}
                   </span>
                   <h2
                     id="rpg-dialogue-heading"
-                    className="mt-1 font-editorial text-xl font-bold text-[#493323] sm:text-2xl"
+                    className="mt-1 break-words font-editorial text-lg font-bold text-[#493323] sm:text-2xl"
                   >
                     {location.title}
                   </h2>

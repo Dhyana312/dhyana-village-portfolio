@@ -508,7 +508,7 @@ export function AdminDashboard() {
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                className="w-full border-2 border-[#493323] bg-[#FFFDF7] px-3 py-2 text-sm text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852]"
+                className="w-full border-2 border-[#493323] bg-[#FFFDF7] px-3 py-2 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] sm:text-sm"
               />
             </div>
 
@@ -523,7 +523,7 @@ export function AdminDashboard() {
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="Enter private admin password"
-                className="w-full border-2 border-[#493323] bg-[#FFFDF7] px-3 py-2 text-sm text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852]"
+                className="w-full border-2 border-[#493323] bg-[#FFFDF7] px-3 py-2 text-base text-[#493323] focus:outline-none focus:ring-2 focus:ring-[#36A852] sm:text-sm"
               />
             </div>
 
@@ -551,10 +551,10 @@ export function AdminDashboard() {
   const totalDevices = Math.max(1, deviceDist.desktop + deviceDist.tablet + deviceDist.mobile);
 
   return (
-    <main className="min-h-screen bg-[#FFF2D5] px-4 py-6 text-[#493323] sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <main className="min-h-screen bg-[#FFF2D5] px-3 py-4 text-[#493323] sm:px-6 sm:py-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-4 sm:space-y-6">
         {/* Header Bar */}
-        <header className="rpg-panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <header className="rpg-panel flex flex-wrap items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5">
           <div>
             <div className="inline-flex items-center gap-1.5 border-2 border-[#493323] bg-[#F4C542] px-2.5 py-0.5 font-pixel-label text-[8px]">
               <span>✿ PRIVATE ADMIN SANCTUARY</span>
@@ -976,28 +976,28 @@ export function AdminDashboard() {
           <section className="grid gap-4 lg:grid-cols-2">
             <div className="border-3 border-[#493323] bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#493323]">
               <h3 className="font-editorial text-base font-bold">Resume Download History</h3>
-              <div className="mt-3 max-h-96 overflow-y-auto">
+              <div className="mt-3 max-h-96 overflow-x-auto overflow-y-auto">
                 {(overview?.resumeDownloadHistory ?? []).length === 0 ? (
                   <p className="text-xs text-[#8B542F]">No resume downloads recorded yet.</p>
                 ) : (
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[380px] text-left text-xs">
                     <thead>
                       <tr className="border-b-2 border-[#493323]/20 text-[10px] uppercase text-[#8B542F]">
-                        <th className="py-1.5 pr-2">Time</th>
-                        <th className="py-1.5 pr-2">Type</th>
-                        <th className="py-1.5 pr-2">Version</th>
-                        <th className="py-1.5">Device</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Time</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Type</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Version</th>
+                        <th className="py-1.5 whitespace-nowrap">Device</th>
                       </tr>
                     </thead>
                     <tbody>
                       {overview!.resumeDownloadHistory.map((ev) => (
                         <tr key={ev.id} className="border-b border-[#493323]/10">
-                          <td className="py-2 pr-2">{formatReadableDateTime(ev.created_at)}</td>
-                          <td className="py-2 pr-2 font-bold">
+                          <td className="py-2 pr-2 whitespace-nowrap">{formatReadableDateTime(ev.created_at)}</td>
+                          <td className="py-2 pr-2 font-bold whitespace-nowrap">
                             {ev.event_type === 'resume_download' ? 'Downloaded' : 'Button Click'}
                           </td>
-                          <td className="py-2 pr-2">{ev.resume_version || '2026-v1'}</td>
-                          <td className="py-2 capitalize">{ev.device_type || 'desktop'}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap">{ev.resume_version || '2026-v1'}</td>
+                          <td className="py-2 capitalize whitespace-nowrap">{ev.device_type || 'desktop'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1008,30 +1008,30 @@ export function AdminDashboard() {
 
             <div className="border-3 border-[#493323] bg-[#FFFDF7] p-4 shadow-[4px_4px_0_#493323]">
               <h3 className="font-editorial text-base font-bold">Recent Visitor Activity</h3>
-              <div className="mt-3 max-h-96 overflow-y-auto">
+              <div className="mt-3 max-h-96 overflow-x-auto overflow-y-auto">
                 {(overview?.recentActivity ?? []).length === 0 ? (
                   <p className="text-xs text-[#8B542F]">No visitor activity recorded yet.</p>
                 ) : (
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[420px] text-left text-xs">
                     <thead>
                       <tr className="border-b-2 border-[#493323]/20 text-[10px] uppercase text-[#8B542F]">
-                        <th className="py-1.5 pr-2">Time</th>
-                        <th className="py-1.5 pr-2">Event</th>
-                        <th className="py-1.5 pr-2">Section</th>
-                        <th className="py-1.5">Source / Device</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Time</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Event</th>
+                        <th className="py-1.5 pr-2 whitespace-nowrap">Section</th>
+                        <th className="py-1.5 whitespace-nowrap">Source / Device</th>
                       </tr>
                     </thead>
                     <tbody>
                       {overview!.recentActivity.map((ev) => (
                         <tr key={ev.id} className="border-b border-[#493323]/10">
-                          <td className="py-2 pr-2">{formatReadableDateTime(ev.created_at)}</td>
-                          <td className="py-2 pr-2 font-bold">{ev.event_type}</td>
+                          <td className="py-2 pr-2 whitespace-nowrap">{formatReadableDateTime(ev.created_at)}</td>
+                          <td className="py-2 pr-2 font-bold whitespace-nowrap">{ev.event_type}</td>
                           <td className="py-2 pr-2">
                             {ev.page_section
                               ? SECTION_LABELS[ev.page_section] || ev.page_section
                               : '—'}
                           </td>
-                          <td className="py-2">
+                          <td className="py-2 whitespace-nowrap">
                             {ev.referrer || 'direct'} · {ev.device_type || 'desktop'}
                           </td>
                         </tr>

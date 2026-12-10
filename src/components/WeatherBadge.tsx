@@ -150,31 +150,37 @@ export function WeatherBadge({
       : `Local time: ${browserTime.formattedTime} (${browserTime.timezone}) · Weather data unavailable`;
 
   return (
-    <div className="pointer-events-none fixed top-3 left-3 z-30 flex flex-col items-start gap-1.5 sm:top-4 sm:left-5">
+    <div className="pointer-events-none relative z-30 flex min-w-0 max-w-full flex-col items-start gap-1">
       {/* Compact Cream & Wood Local Time / Approximate Weather Pill */}
       <div
         title={tooltipText}
-        className="rpg-hud-pill pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-[#493323]"
+        className="rpg-hud-pill pointer-events-auto inline-flex max-w-full items-center gap-1 px-2 py-1 text-[10px] font-bold text-[#493323] sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs"
       >
-        <span aria-hidden="true" className="text-sm leading-none">
+        <span aria-hidden="true" className="shrink-0 text-xs leading-none sm:text-sm">
           {getWeatherIcon(displayCond, displayPhase)}
         </span>
 
         {activePreset ? (
-          <span className="whitespace-nowrap">
-            {activePreset.temperatureC}°C <span className="text-[#8B542F]">|</span>{' '}
-            {conditionLabel} <span className="text-[#8B542F]">|</span> Dev Preview
+          <span className="truncate">
+            {activePreset.temperatureC}°C{' '}
+            <span className="hidden sm:inline">
+              <span className="text-[#8B542F]">|</span> {conditionLabel}{' '}
+              <span className="text-[#8B542F]">|</span> Dev Preview
+            </span>
+            <span className="sm:hidden">· Dev</span>
           </span>
         ) : weather && conditionLabel ? (
-          <span className="whitespace-nowrap">
-            {weather.temperatureC}°C <span className="text-[#8B542F]">|</span>{' '}
-            {conditionLabel} <span className="text-[#8B542F]">|</span> ~
-            {weather.location.city}
+          <span className="truncate">
+            {weather.temperatureC}°C{' '}
+            <span className="hidden sm:inline">
+              <span className="text-[#8B542F]">|</span> {conditionLabel}{' '}
+            </span>
+            <span className="text-[#8B542F]">|</span> ~{weather.location.city}
           </span>
         ) : (
-          <span className="whitespace-nowrap">
-            {getPhaseDisplayLabel(browserTime.phase)}{' '}
-            <span className="text-[#8B542F]">|</span> {browserTime.formattedTime}
+          <span className="truncate">
+            <span className="hidden sm:inline">{getPhaseDisplayLabel(browserTime.phase)} | </span>
+            {browserTime.formattedTime}
           </span>
         )}
 
@@ -198,7 +204,7 @@ export function WeatherBadge({
           </button>
 
           {devOpen && (
-            <div className="rpg-panel absolute left-0 mt-1.5 w-52 p-2">
+            <div className="rpg-panel absolute left-0 mt-1.5 w-52 max-w-[calc(100vw-1.5rem)] p-2">
               <div className="mb-1.5 flex items-center justify-between border-b border-[#493323]/20 pb-1">
                 <span className="font-pixel-label text-[7px] text-[#8B542F]">
                   DEV PREVIEW

@@ -13,7 +13,6 @@ import { WeatherEffects3D } from './WeatherEffects3D';
 
 interface CameraRigProps {
   targetT: number;
-  isMobile: boolean;
   reducedMotion: boolean;
   lighting: EnvironmentLighting;
   bgColorRef: React.RefObject<THREE.Color | null>;
@@ -22,13 +21,12 @@ interface CameraRigProps {
 
 function ScrollCameraRig({
   targetT,
-  isMobile,
   reducedMotion,
   lighting,
   bgColorRef,
   fogRef,
 }: CameraRigProps) {
-  const { camera, scene } = useThree();
+  const { scene, size } = useThree();
   const smoothTRef = useRef(targetT);
   const lookTargetRef = useRef(new THREE.Vector3(-1.6, 2.1, 36.5));
   const sunRef = useRef<THREE.DirectionalLight>(null);
@@ -49,9 +47,39 @@ function ScrollCameraRig({
     };
   }, [scene]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.08);
     const lerpRate = reducedMotion ? 1 : Math.min(1, dt * 2.5);
+    const cam = state.camera;
+
+    const aspect = size.width / Math.max(1, size.height);
+    const isNarrow = aspect < 1.35;
+    const isShortLandscape = size.height < 520 && aspect >= 1.1;
+    const narrowFactor = THREE.MathUtils.clamp((1.35 - aspect) / 0.9, 0, 1);
+
+    // Continuous aspect-aware vertical FOV so narrow portrait, tablet, landscape phone, and ultrawide screens all frame the village cleanly
+    let desiredFov = 44;
+    if (aspect < 1.5) {
+      const targetHorizHalfTan = THREE.MathUtils.lerp(0.646, 0.72, narrowFactor);
+      const neededVertHalfTan = targetHorizHalfTan / Math.max(0.38, aspect);
+      desiredFov = THREE.MathUtils.clamp(
+        THREE.MathUtils.radToDeg(2 * Math.atan(neededVertHalfTan)),
+        44,
+        76
+      );
+    } else if (isShortLandscape) {
+      desiredFov = 52;
+    } else if (aspect > 1.85) {
+      desiredFov = THREE.MathUtils.clamp(44 + (aspect - 1.85) * 8, 44, 49);
+    }
+
+    if (
+      cam instanceof THREE.PerspectiveCamera &&
+      Math.abs(cam.fov - desiredFov) > 0.25
+    ) {
+      cam.fov = desiredFov;
+      cam.updateProjectionMatrix();
+    }
 
     if (reducedMotion) {
       smoothTRef.current = targetT;
@@ -66,19 +94,31 @@ function ScrollCameraRig({
     const openBlend = Math.min(1, t / 0.07);
     const smoothBlend = openBlend * openBlend * (3 - 2 * openBlend);
 
-    const openCamX = isMobile ? -0.5 : -1.8;
-    const openCamY = isMobile ? 8.0 : 6.2;
-    const openCamZ = isMobile ? 57.5 : 53.5;
+    const openCamX = THREE.MathUtils.lerp(-1.8, -2.35, narrowFactor);
+    const openCamY = isShortLandscape
+      ? 5.6
+      : THREE.MathUtils.lerp(6.2, 10.6, narrowFactor);
+    const openCamZ = isShortLandscape
+      ? 55.0
+      : THREE.MathUtils.lerp(53.5, 67.5, narrowFactor);
 
-    const openLookX = isMobile ? -1.4 : -1.6;
+    const openLookX = THREE.MathUtils.lerp(-1.6, -2.35, narrowFactor);
     const openLookY = 1.75;
     const openLookZ = 36.5;
 
-    const trailCamX = charPoint.x * 0.55 + lookAhead.x * 0.45;
-    const trailCamY = isMobile ? 7.8 : 6.1;
-    const trailCamZ = charPoint.z + (isMobile ? 14.0 : 11.4);
+    const desktopTrailX = charPoint.x * 0.55 + lookAhead.x * 0.45;
+    const portraitTrailX = charPoint.x * 1.32;
+    const trailCamX = isNarrow
+      ? THREE.MathUtils.lerp(desktopTrailX, portraitTrailX, narrowFactor)
+      : desktopTrailX;
+    const trailCamY = isShortLandscape
+      ? 5.6
+      : THREE.MathUtils.lerp(6.1, 10.8, narrowFactor);
+    const trailCamZ =
+      charPoint.z +
+      (isShortLandscape ? 12.2 : THREE.MathUtils.lerp(11.4, 25.5, narrowFactor));
 
-    const trailLookX = charPoint.x * 0.55 + lookAhead.x * 0.45;
+    const trailLookX = trailCamX;
     const trailLookY = 1.65;
     const trailLookZ = charPoint.z - 5.0;
 
@@ -94,13 +134,13 @@ function ScrollCameraRig({
     );
 
     if (reducedMotion) {
-      camera.position.copy(desiredPos);
+      cam.position.copy(desiredPos);
       lookTargetRef.current.copy(desiredLook);
     } else {
-      camera.position.lerp(desiredPos, Math.min(1, dt * 6));
+      cam.position.lerp(desiredPos, Math.min(1, dt * 6));
       lookTargetRef.current.lerp(desiredLook, Math.min(1, dt * 6));
     }
-    camera.lookAt(lookTargetRef.current);
+    cam.lookAt(lookTargetRef.current);
 
     // Smoothly transition sky, fog, and sun/ambient colors with local time & weather
     targetSky.current.set(lighting.skyColor);
@@ -226,11 +266,15 @@ export function VillageScene3D({
     lighting.phase !== 'night' &&
     lighting.phase !== 'evening';
 
-  return (
+    const aspectRatio = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.5;
+    const initialFov = aspectRatio < 1.0 ? 68 : 44;
+
+    return (
     <Canvas
       shadows
-      dpr={[1, 2]}
-      camera={{ fov: isMobile ? 52 : 44, near: 0.5, far: 220, position: [-1.8, 6.2, 53.5] }}
+      dpr={isMobile ? [1, 1.5] : [1, 2]}
+      camera={{ fov: initialFov, near: 0.5, far: 220, position: [-1.8, 6.2, 53.5] }}
+      style={{ touchAction: 'pan-y' }}
       className="h-full w-full"
     >
       <color ref={bgColorRef} attach="background" args={[lighting.skyColor]} />
@@ -239,7 +283,6 @@ export function VillageScene3D({
       <Suspense fallback={null}>
         <ScrollCameraRig
           targetT={scrollT}
-          isMobile={isMobile}
           reducedMotion={reducedMotion}
           lighting={lighting}
           bgColorRef={bgColorRef}

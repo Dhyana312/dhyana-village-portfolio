@@ -12,9 +12,9 @@ export function VillageLoadingScreen({ visible }: { visible: boolean }) {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.45 }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#36A852] p-6 text-center"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#36A852] p-4 text-center sm:p-6"
         >
-          <div className="rpg-panel max-w-md p-6">
+          <div className="rpg-panel w-full max-w-md p-4 sm:p-6">
             <div className="mb-3 flex justify-center">
               <PixelCharacter state="wave" scale={3.2} />
             </div>

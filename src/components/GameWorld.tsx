@@ -342,40 +342,45 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     : -1;
 
   return (
-    <main className="relative w-full bg-[#36A852]">
-      {/* Compact Visitor Local Time / Approximate Weather Pill (Top-Left) */}
-      <WeatherBadge
-        browserTime={browserTime}
-        weather={weather}
-        activePreset={devPreset}
-        onSelectPreset={setDevPreset}
-        onRefreshWeather={() => {
-          void fetchIpWeather();
-        }}
-      />
-
-      {/* Top-Right Status, Quick Explore, Resume & Sound Control */}
-      <GameProgress
-        visitedIds={visitedIds}
-        currentLocationId={currentLocationId}
-        isOnBridge={isOnBridge}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        onSelectLocation={travelToLocation}
-        onReturnToEntrance={() => {
-          setActiveDialogueLoc(null);
-          window.scrollTo({
-            top: 0,
-            behavior: prefersReducedMotion ? 'auto' : 'smooth',
-          });
-        }}
-      />
+    <main className="relative w-full overflow-x-clip bg-[#36A852]">
+      {/* Unified Responsive Top HUD (fluid across tiny phones, tablets, landscape & widescreen) */}
+      <div className="pointer-events-none fixed top-2 right-2 left-2 z-30 sm:top-3 sm:right-4 sm:left-4 lg:top-4 lg:right-5 lg:left-5">
+        <GameProgress
+          visitedIds={visitedIds}
+          currentLocationId={currentLocationId}
+          isOnBridge={isOnBridge}
+          soundEnabled={soundEnabled}
+          leftSlot={
+            <WeatherBadge
+              browserTime={browserTime}
+              weather={weather}
+              activePreset={devPreset}
+              onSelectPreset={setDevPreset}
+              onRefreshWeather={() => {
+                void fetchIpWeather();
+              }}
+            />
+          }
+          onToggleSound={handleToggleSound}
+          onSelectLocation={travelToLocation}
+          onReturnToEntrance={() => {
+            setActiveDialogueLoc(null);
+            window.scrollTo({
+              top: 0,
+              behavior: prefersReducedMotion ? 'auto' : 'smooth',
+            });
+          }}
+        />
+      </div>
 
       {webGLSupported ? (
         <>
           <VillageLoadingScreen visible={!sceneReady} />
 
-          <div className="fixed inset-0 z-10 h-screen w-screen">
+          <div
+            className="fixed inset-0 z-10 h-[100dvh] w-full overflow-hidden"
+            style={{ touchAction: 'pan-y' }}
+          >
             <Suspense fallback={null}>
               <LazyVillageScene3D
                 scrollT={scrollT}
@@ -401,26 +406,28 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
           <div
             aria-hidden="true"
-            className="pointer-events-none relative z-0 h-[5000px] w-full md:h-[5400px]"
+            className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
 
           {soundEnabled && awaitingAudioUnlock && sceneReady && (
-            <div className="pointer-events-none fixed bottom-16 left-1/2 z-30 -translate-x-1/2">
+            <div className="pointer-events-none fixed bottom-14 left-1/2 z-30 w-[calc(100%-1rem)] max-w-xs -translate-x-1/2 text-center sm:bottom-16">
               <button
                 type="button"
                 onClick={() => soundEngine.unlockAndPlayFromGesture()}
-                className="pixel-btn pointer-events-auto bg-[#F4C542] px-3.5 py-2 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
+                className="pixel-btn pointer-events-auto w-full bg-[#F4C542] px-3 py-2 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
               >
-                <span>🔊 Click anywhere to start village sound</span>
+                <span>🔊 Tap anywhere to start village sound</span>
               </button>
             </div>
           )}
 
           {scrollT < 0.03 && !activeDialogueLoc && sceneReady && (
-            <div className="pointer-events-none fixed bottom-5 left-1/2 z-20 -translate-x-1/2">
-              <div className="rpg-hud-pill animate-prompt-bounce px-4 py-2 text-center">
-                <span className="font-pixel-label text-[8px] text-[#493323] sm:text-[9px]">
-                  ↓ SCROLL TO EXPLORE VILLAGE · CLICK ANY COTTAGE ↓
+            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
+              <div className="rpg-hud-pill animate-prompt-bounce px-2.5 py-1.5 text-center sm:px-4 sm:py-2">
+                <span className="font-pixel-label text-[6.5px] leading-relaxed text-[#493323] sm:text-[8px] lg:text-[9px]">
+                  {isMobile
+                    ? '↓ SWIPE UP TO WALK · TAP ANY COTTAGE ↓'
+                    : '↓ SCROLL TO EXPLORE VILLAGE · CLICK ANY COTTAGE ↓'}
                 </span>
               </div>
             </div>

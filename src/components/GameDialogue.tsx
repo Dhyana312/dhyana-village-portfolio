@@ -16,7 +16,6 @@ import {
   Loader2,
   Mail,
   Send,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -638,18 +637,6 @@ function ConnectContent() {
               </span>
             )}
           </div>
-        </div>
-
-        <div className="border-2 border-[#493323]/60 bg-[#FFF2D5]/80 p-2.5 text-[11px] leading-relaxed text-[#493323]/90">
-          <p className="flex items-center gap-1.5 font-bold text-[#493323]">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#21833C]" />
-            Privacy Notice
-          </p>
-          <p className="mt-0.5">
-            Basic anonymous portfolio visit, section view, and resume download analytics (without GPS,
-            fingerprinting, or raw IP storage) along with submitted contact messages are recorded to
-            improve this site and respond to you.
-          </p>
         </div>
       </div>
 

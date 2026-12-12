@@ -1,3 +1,5 @@
+import { getApiUrl } from '../services/portfolioApi';
+
 export type AnalyticsDeviceType = 'desktop' | 'tablet' | 'mobile';
 
 export const RESUME_VERSION = '2026-v1';
@@ -72,13 +74,15 @@ function postAnalyticsEvent(payload: {
     referrer: getSanitizedReferrer(),
   });
 
+  const endpoint = getApiUrl('/api/analytics');
+
   if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
     const blob = new Blob([body], { type: 'application/json' });
-    const queued = navigator.sendBeacon('/api/analytics', blob);
+    const queued = navigator.sendBeacon(endpoint, blob);
     if (queued) return;
   }
 
-  void fetch('/api/analytics', {
+  void fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
@@ -132,23 +136,29 @@ function triggerAnchorDownload(href: string, filename: string): void {
  * (which logs resume_download upon verified PDF delivery), and falls back cleanly
  * to the static PDF asset if running locally without serverless API routes.
  */
-export async function downloadResumeWithTracking(source: string): Promise<void> {
+export async function downloadResumeWithTracking(
+  source: string,
+  versionTag?: string
+): Promise<void> {
   const sessionId = getAnonymousSessionId();
   const device = getDeviceCategory();
+  const activeVersion = versionTag || RESUME_VERSION;
 
   postAnalyticsEvent({
     sessionId,
     eventType: 'resume_download_click',
     pageSection: source,
-    resumeVersion: RESUME_VERSION,
+    resumeVersion: activeVersion,
   });
 
-  const apiUrl = `/api/resume?sid=${encodeURIComponent(sessionId)}&version=${encodeURIComponent(
-    RESUME_VERSION
-  )}&device=${encodeURIComponent(device)}&source=${encodeURIComponent(source)}`;
+  const apiUrl = getApiUrl(
+    `/api/resume?sid=${encodeURIComponent(sessionId)}&version=${encodeURIComponent(
+      activeVersion
+    )}&device=${encodeURIComponent(device)}&source=${encodeURIComponent(source)}&t=${Date.now()}`
+  );
 
   try {
-    const res = await fetch(apiUrl, { method: 'GET' });
+    const res = await fetch(apiUrl, { method: 'GET', cache: 'no-store' });
     const contentType = res.headers.get('content-type') || '';
 
     if (res.ok && contentType.includes('application/pdf')) {

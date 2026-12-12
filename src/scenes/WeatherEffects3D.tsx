@@ -1,8 +1,8 @@
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { TRAIL_CURVE } from '../../data/world3d';
-import type { EnvironmentLighting, WeatherCondition } from '../../utils/timePhase';
+import { TRAIL_CURVE } from '../data/world3d';
+import type { EnvironmentLighting, WeatherCondition } from '../utils/timePhase';
 
 interface WeatherEffects3DProps {
   scrollT: number;

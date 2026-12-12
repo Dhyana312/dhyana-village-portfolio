@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToTrail, getTerrainHeight } from '../../data/world3d';
+import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToTrail, getTerrainHeight } from '../data/world3d';
 
 const FLOWER_PALETTE = [
   '#E96B9A', // Pink

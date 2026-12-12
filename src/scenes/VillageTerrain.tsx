@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Cloud } from '@react-three/drei';
-import { BRIDGE_INFO, TRAIL_CURVE, getTerrainHeight } from '../../data/world3d';
+import { BRIDGE_INFO, TRAIL_CURVE, getTerrainHeight } from '../data/world3d';
 
 interface VillageTerrainProps {
   wetness?: number;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { getApiUrl } from '../services/portfolioApi';
 import {
   AlertCircle,
   BarChart3,
@@ -191,7 +192,7 @@ export function AdminDashboard() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch('/api/admin/session', { credentials: 'include' });
+        const res = await fetch(getApiUrl('/api/admin/session'), { credentials: 'include' });
         const data = (await res.json().catch(() => null)) as
           | { authenticated?: boolean; configured?: boolean; email?: string }
           | null;
@@ -226,8 +227,8 @@ export function AdminDashboard() {
     if (searchQuery.trim()) msgParams.set('q', searchQuery.trim());
 
     const [overviewRes, messagesRes] = await Promise.all([
-      fetch(`/api/admin/overview?${rangeParams.toString()}`, { credentials: 'include' }),
-      fetch(`/api/admin/messages?${msgParams.toString()}`, { credentials: 'include' }),
+      fetch(getApiUrl(`/api/admin/overview?${rangeParams.toString()}`), { credentials: 'include' }),
+      fetch(getApiUrl(`/api/admin/messages?${msgParams.toString()}`), { credentials: 'include' }),
     ]);
 
     return { overviewRes, messagesRes };
@@ -324,7 +325,7 @@ export function AdminDashboard() {
     setLoggingIn(true);
 
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch(getApiUrl('/api/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -356,7 +357,7 @@ export function AdminDashboard() {
   };
 
   const handleLogout = async () => {
-    await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    await fetch(getApiUrl('/api/admin/logout'), { method: 'POST', credentials: 'include' }).catch(() => {});
     setOverview(null);
     setMessages([]);
     setSelectedMessage(null);
@@ -366,7 +367,7 @@ export function AdminDashboard() {
   const handleUpdateStatus = async (id: string, nextStatus: 'new' | 'read' | 'replied') => {
     setUpdatingId(id);
     try {
-      const res = await fetch('/api/admin/messages', {
+      const res = await fetch(getApiUrl('/api/admin/messages'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -389,7 +390,7 @@ export function AdminDashboard() {
   const handleRetryEmails = async (id: string) => {
     setRetryingId(id);
     try {
-      const res = await fetch('/api/admin/messages', {
+      const res = await fetch(getApiUrl('/api/admin/messages'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

@@ -4,7 +4,15 @@ import { villageLocations, type LocationId, type VillageLocation } from '../data
 import { personalInfo } from '../data/personalInfo';
 import { PixelCharacter } from './PixelCharacter';
 
-export function VillageLoadingScreen({ visible }: { visible: boolean }) {
+export function VillageLoadingScreen({
+  visible,
+  villageTitle = personalInfo.villageTitle,
+  ownerName = personalInfo.ownerName,
+}: {
+  visible: boolean;
+  villageTitle?: string;
+  ownerName?: string;
+}) {
   return (
     <AnimatePresence>
       {visible && (
@@ -25,10 +33,10 @@ export function VillageLoadingScreen({ visible }: { visible: boolean }) {
             </div>
 
             <h2 className="mt-3 font-editorial text-2xl font-bold text-[#493323]">
-              {personalInfo.villageTitle}
+              {villageTitle}
             </h2>
             <p className="mt-1 text-sm text-[#8B542F]">
-              Preparing Dhyana Dave&apos;s sunlit cottages, gardens, and forest friends...
+              Preparing {ownerName}&apos;s sunlit cottages, gardens, and forest friends...
             </p>
 
             <div className="mt-4 h-3 w-full overflow-hidden border-2 border-[#493323] bg-[#FFFDF7]">
@@ -48,11 +56,13 @@ export function VillageLoadingScreen({ visible }: { visible: boolean }) {
 
 interface WebGLFallbackViewProps {
   visitedIds: LocationId[];
+  ownerName?: string;
   onSelectLocation: (loc: VillageLocation) => void;
 }
 
 export function WebGLFallbackView({
   visitedIds,
+  ownerName = personalInfo.ownerName,
   onSelectLocation,
 }: WebGLFallbackViewProps) {
   return (
@@ -69,7 +79,7 @@ export function WebGLFallbackView({
             WELCOME TO MY PORTFOLIO VILLAGE!
           </h1>
           <p className="mt-1 text-sm text-[#8B542F]">
-            Follow the trail and discover {personalInfo.ownerName}&apos;s journey across all six village destinations.
+            Follow the trail and discover {ownerName}&apos;s journey across all six village destinations.
           </p>
         </div>
 

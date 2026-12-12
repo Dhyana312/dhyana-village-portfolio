@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
+import type { PortfolioContentPayload } from '../types/portfolio';
 import { downloadResumeWithTracking } from '../utils/analytics';
 
 interface GameProgressProps {
@@ -22,6 +23,7 @@ interface GameProgressProps {
   currentLocationId: LocationId | null;
   isOnBridge: boolean;
   soundEnabled: boolean;
+  portfolio: PortfolioContentPayload;
   leftSlot?: React.ReactNode;
   onToggleSound: () => void;
   onSelectLocation: (location: VillageLocation) => void;
@@ -73,6 +75,7 @@ export function GameProgress({
   currentLocationId,
   isOnBridge,
   soundEnabled,
+  portfolio,
   leftSlot,
   onToggleSound,
   onSelectLocation,
@@ -80,6 +83,27 @@ export function GameProgress({
 }: GameProgressProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const primaryExp = portfolio.experiences[0];
+  const primaryEdu = portfolio.education[0];
+  const dynamicDetails: Partial<Record<LocationId, string>> = {
+    welcome: `${portfolio.profile.ownerName} — ${portfolio.profile.roleBadge}`,
+    skills:
+      portfolio.skillCategories
+        .slice(0, 4)
+        .map((c) => c.name)
+        .join(', ') || HOUSE_META.skills.detail,
+    experience: primaryExp
+      ? `${primaryExp.company} — ${primaryExp.role} (${primaryExp.period})`
+      : HOUSE_META.experience.detail,
+    projects:
+      portfolio.projects.map((p) => p.title.split('–')[0].trim()).join(' & ') ||
+      HOUSE_META.projects.detail,
+    education: primaryEdu
+      ? `${primaryEdu.institution.split(',')[0]} (CGPA ${primaryEdu.cgpa || 'N/A'}), Certs & Volunteering`
+      : HOUSE_META.education.detail,
+    connect: `Email (${portfolio.profile.email}), LinkedIn, GitHub & Mailbox Form`,
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -105,36 +129,35 @@ export function GameProgress({
       <div className="min-w-0 shrink">{leftSlot}</div>
 
       <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          {/* Quick Explore Button + Dropdown with Details of Each House */}
-          <div ref={dropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              className="pixel-btn min-h-[34px] bg-[#F4C542] px-2 py-1 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
-            >
-              <Compass className="h-3.5 w-3.5 shrink-0" />
-              <span className="sm:hidden">Explore</span>
-              <span className="hidden sm:inline">Quick Explore</span>
-              <ChevronDown
-                className={`hidden h-3.5 w-3.5 shrink-0 transition-transform duration-150 sm:inline ${
-                  menuOpen ? 'rotate-180' : ''
+        {/* Quick Explore Button + Dropdown with Details of Each House */}
+        <div ref={dropdownRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className="pixel-btn min-h-[34px] bg-[#F4C542] px-2 py-1 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+          >
+            <Compass className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Explore</span>
+            <span className="hidden sm:inline">Quick Explore</span>
+            <ChevronDown
+              className={`hidden h-3.5 w-3.5 shrink-0 transition-transform duration-150 sm:inline ${menuOpen ? 'rotate-180' : ''
                 }`}
-              />
-            </button>
+            />
+          </button>
 
-            <AnimatePresence>
-              {menuOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                  transition={{ duration: 0.15 }}
-                  role="menu"
-                  aria-label="Quick Explore Houses"
-                  className="rpg-panel fixed inset-x-2.5 top-[3.5rem] z-50 max-h-[72dvh] overflow-y-auto p-2.5 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 sm:max-h-[78vh]"
-                >
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                transition={{ duration: 0.15 }}
+                role="menu"
+                aria-label="Quick Explore Houses"
+                className="rpg-panel fixed inset-x-2.5 top-[3.5rem] z-50 max-h-[72dvh] overflow-y-auto p-2.5 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 sm:max-h-[78vh]"
+              >
                 <div className="mb-2 flex items-center justify-between border-b-2 border-[#493323]/20 px-1.5 pb-1.5">
                   <span className="font-pixel-label text-[8px] text-[#8B542F]">
                     QUICK EXPLORE · ALL 6 HOUSES
@@ -184,7 +207,7 @@ export function GameProgress({
                             )}
                           </div>
                           <p className="mt-0.5 text-[11px] leading-snug text-[#8B542F]">
-                            {meta.detail}
+                            {dynamicDetails[loc.id] || meta.detail}
                           </p>
                         </div>
                       </button>
@@ -210,7 +233,7 @@ export function GameProgress({
                   role="menuitem"
                   onClick={() => {
                     setMenuOpen(false);
-                    void downloadResumeWithTracking('quick_explore');
+                    void downloadResumeWithTracking('quick_explore', portfolio.versionTag);
                   }}
                   className="pixel-btn mt-1.5 w-full bg-[#F4C542] px-3 py-1.5 text-xs font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
                 >
@@ -223,41 +246,41 @@ export function GameProgress({
         </div>
 
         {/* Direct Resume PDF Download Button */}
-          <button
-            type="button"
-            onClick={() => {
-              void downloadResumeWithTracking('top_bar');
-            }}
-            className="pixel-btn min-h-[34px] bg-[#36A852] px-2 py-1.5 text-[11px] font-bold text-[#FFF2D5] hover:bg-[#21833C] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
-            title="Download Dhyana Dave Resume PDF"
-            aria-label="Download Resume PDF"
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" />
-            <span>Resume</span>
-          </button>
+        <button
+          type="button"
+          onClick={() => {
+            void downloadResumeWithTracking('top_bar', portfolio.versionTag);
+          }}
+          className="pixel-btn min-h-[34px] bg-[#36A852] px-2 py-1.5 text-[11px] font-bold text-[#FFF2D5] hover:bg-[#21833C] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+          title="Download Dhyana Dave Resume PDF"
+          aria-label="Download Resume PDF"
+        >
+          <Download className="h-3.5 w-3.5 shrink-0" />
+          <span>Resume</span>
+        </button>
 
-          {/* Sound Toggle (all sound effects & warm cozy vibe music) */}
-          <button
-            type="button"
-            data-sound-toggle="true"
-            onClick={onToggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            className="pixel-btn min-h-[34px] bg-[#FFF2D5] px-2 py-1.5 text-[11px] font-bold text-[#493323] hover:bg-[#F4C542] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
-          >
-            {soundEnabled ? (
-              <>
-                <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#21833C]" />
-                <span className="hidden sm:inline">Sound: ON</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#8B542F]" />
-                <span className="hidden sm:inline">Sound: OFF</span>
-              </>
-            )}
-          </button>
-        </div>
+        {/* Sound Toggle (all sound effects & warm cozy vibe music) */}
+        <button
+          type="button"
+          data-sound-toggle="true"
+          onClick={onToggleSound}
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+          className="pixel-btn min-h-[34px] bg-[#FFF2D5] px-2 py-1.5 text-[11px] font-bold text-[#493323] hover:bg-[#F4C542] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+        >
+          {soundEnabled ? (
+            <>
+              <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#21833C]" />
+              <span className="hidden sm:inline">Sound: ON</span>
+            </>
+          ) : (
+            <>
+              <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#8B542F]" />
+              <span className="hidden sm:inline">Sound: OFF</span>
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 }

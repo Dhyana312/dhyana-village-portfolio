@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { TRAIL_CURVE } from '../../data/world3d';
-import type { LocationId, VillageLocation } from '../../data/houses';
-import type { EnvironmentLighting, WeatherCondition } from '../../utils/timePhase';
+import { TRAIL_CURVE } from '../data/world3d';
+import type { LocationId, VillageLocation } from '../data/houses';
+import type { EnvironmentLighting, WeatherCondition } from '../utils/timePhase';
 import { VillageTerrain } from './VillageTerrain';
 import { WelcomeBoard3D } from './WelcomeBoard3D';
-import { DhyanaCharacter3D, type Character3DState } from './DhyanaCharacter3D';
-import { VillageBuildings3D } from './VillageBuildings3D';
+import { DhyanaCharacter3D, type Character3DState } from '../characters/DhyanaCharacter3D';
+import { VillageBuildings3D } from '../cottages/VillageBuildings3D';
 import { VillageFloraAndCreatures } from './VillageFloraAndCreatures';
 import { WeatherEffects3D } from './WeatherEffects3D';
 

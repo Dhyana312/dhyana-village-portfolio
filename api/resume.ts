@@ -1,6 +1,6 @@
 import { metric } from '@vercel/functions';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getServerSupabaseClient } from './_lib/supabaseServer.ts';
+import { getServerSupabaseClient, isSupabaseServerConfigured } from './_lib/supabaseServer.ts';
 import {
   normalizeDeviceType,
   sanitizeReferrerHost,
@@ -8,13 +8,13 @@ import {
   sanitizeText,
 } from './_lib/security.ts';
 import { recordSessionAndEvent } from './_lib/analyticsStore.ts';
+import { fetchDynamicPortfolio } from './_lib/portfolioRepository.ts';
+import { generateResumePdfBuffer } from './_lib/pdfResumeGenerator.ts';
 
 export const RESUME_FILENAME = 'Dhyana_Dave_Resume.pdf';
-export const RESUME_VERSION = '2026-v1';
 
 export interface ResumeHandlerDeps {
-  getSupabase?: () => SupabaseClient;
-  fetchPdf?: (url: string) => Promise<Response>;
+  getSupabase?: () => SupabaseClient | null;
 }
 
 export async function handleResumeGet(
@@ -26,7 +26,6 @@ export async function handleResumeGet(
     const sessionId =
       sanitizeSessionId(reqUrl.searchParams.get('sid')) ??
       sanitizeSessionId(reqUrl.searchParams.get('sessionId'));
-    const version = sanitizeText(reqUrl.searchParams.get('version'), 40) || RESUME_VERSION;
     const source = sanitizeText(reqUrl.searchParams.get('source'), 40) || 'hud';
     const deviceType = normalizeDeviceType(
       reqUrl.searchParams.get('device'),
@@ -37,30 +36,33 @@ export async function handleResumeGet(
       request.url
     );
 
-    const staticPdfUrl = new URL(`/resume/${RESUME_FILENAME}`, reqUrl.origin).toString();
-    const fetcher = deps.fetchPdf ?? ((u: string) => fetch(u));
-    const pdfResponse = await fetcher(staticPdfUrl);
-
-    if (!pdfResponse.ok) {
-      metric('portfolio.resume.downloaded', 1, { outcome: 'asset_missing' });
-      return Response.json(
-        { ok: false, error: 'Resume PDF asset could not be retrieved.' },
-        { status: 404 }
-      );
+    let supabase: SupabaseClient | null = null;
+    if (deps.getSupabase) {
+      supabase = deps.getSupabase();
+    } else if (isSupabaseServerConfigured()) {
+      supabase = getServerSupabaseClient();
     }
 
-    const pdfBuffer = await pdfResponse.arrayBuffer();
+    // Always read live published records marked include_in_resume = true without stale caching
+    const resumePortfolio = await fetchDynamicPortfolio(supabase, {
+      forResume: true,
+      bypassCache: true,
+    });
+
+    const pdfBuffer = await generateResumePdfBuffer(resumePortfolio);
     if (pdfBuffer.byteLength === 0) {
       metric('portfolio.resume.downloaded', 1, { outcome: 'empty_asset' });
       return Response.json(
-        { ok: false, error: 'Resume PDF is empty.' },
+        { ok: false, error: 'Generated resume PDF was empty.' },
         { status: 500 }
       );
     }
 
-    if (sessionId) {
+    const version =
+      sanitizeText(reqUrl.searchParams.get('version'), 40) || resumePortfolio.versionTag;
+
+    if (sessionId && supabase) {
       try {
-        const supabase = deps.getSupabase ? deps.getSupabase() : getServerSupabaseClient();
         await recordSessionAndEvent(supabase, {
           sessionId,
           eventType: 'resume_download',
@@ -75,21 +77,29 @@ export async function handleResumeGet(
       }
     }
 
-    metric('portfolio.resume.downloaded', 1, { outcome: 'success', source });
+    metric('portfolio.resume.downloaded', 1, {
+      outcome: 'success',
+      source,
+      data_source: resumePortfolio.source,
+    });
 
-    return new Response(pdfBuffer, {
+    return new Response(new Uint8Array(pdfBuffer), {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${RESUME_FILENAME}"`,
-        'Cache-Control': 'no-store, max-age=0',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        Pragma: 'no-cache',
+        Expires: '0',
+        'X-Resume-Version': resumePortfolio.versionTag,
+        'X-Content-Source': resumePortfolio.source,
       },
     });
   } catch (err) {
     console.error('Unexpected error in /api/resume:', err);
     metric('portfolio.resume.downloaded', 1, { outcome: 'error' });
     return Response.json(
-      { ok: false, error: 'Failed to serve resume download.' },
+      { ok: false, error: 'Failed to serve dynamic resume download.' },
       { status: 500 }
     );
   }

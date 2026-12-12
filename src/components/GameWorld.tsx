@@ -2,14 +2,16 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { BRIDGE_INFO, DESTINATIONS_3D } from '../data/world3d';
-import type { Character3DState } from './three/DhyanaCharacter3D';
-import { GameDialogue } from './GameDialogue';
+import type { Character3DState } from '../characters/DhyanaCharacter3D';
+import { CottageDialogueModal } from '../cottages/CottageDialogueModal';
 import { GameProgress } from './GameProgress';
 import { WeatherBadge, type DevWeatherPreset } from './WeatherBadge';
 import {
   VillageLoadingScreen,
   WebGLFallbackView,
 } from './VillageOverlays';
+import { usePortfolioContent } from '../hooks/usePortfolioContent';
+import { useResponsiveViewport } from '../hooks/useResponsiveViewport';
 import { isWebGLAvailable } from '../utils/webglCheck';
 import { soundEngine } from '../utils/soundEffects';
 import { trackPortfolioVisit, trackSectionView } from '../utils/analytics';
@@ -28,7 +30,7 @@ import {
 } from '../utils/timePhase';
 
 const LazyVillageScene3D = lazy(() =>
-  import('./three/VillageScene3D').then((m) => ({ default: m.VillageScene3D }))
+  import('../scenes/VillageScene3D').then((m) => ({ default: m.VillageScene3D }))
 );
 
 interface GameWorldProps {
@@ -42,17 +44,8 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   );
   const [sceneReady, setSceneReady] = useState(false);
 
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
+  const { isMobile } = useResponsiveViewport();
+  const { portfolio } = usePortfolioContent();
 
   // Visitor local time & timezone (no permission needed)
   const [browserTime, setBrowserTime] = useState<BrowserTimeInfo>(() =>
@@ -341,6 +334,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
           currentLocationId={currentLocationId}
           isOnBridge={isOnBridge}
           soundEnabled={soundEnabled}
+          portfolio={portfolio}
           leftSlot={
             <WeatherBadge
               activePreset={devPreset}
@@ -364,7 +358,11 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
       {webGLSupported ? (
         <>
-          <VillageLoadingScreen visible={!sceneReady} />
+          <VillageLoadingScreen
+            visible={!sceneReady}
+            villageTitle={portfolio.profile.villageTitle}
+            ownerName={portfolio.profile.ownerName}
+          />
 
           <div
             className="fixed inset-0 z-10 h-[100dvh] w-full overflow-hidden"
@@ -413,12 +411,14 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
       ) : (
         <WebGLFallbackView
           visitedIds={visitedIds}
+          ownerName={portfolio.profile.ownerName}
           onSelectLocation={openLocationDialogue}
         />
       )}
 
-      <GameDialogue
+      <CottageDialogueModal
         location={activeDialogueLoc}
+        portfolio={portfolio}
         hasPrevious={activeIdx > 0}
         hasNext={activeIdx >= 0 && activeIdx < villageLocations.length - 1}
         onPrevious={() => {

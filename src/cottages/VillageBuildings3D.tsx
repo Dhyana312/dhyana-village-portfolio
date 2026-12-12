@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, Text } from '@react-three/drei';
-import { villageLocations, type LocationId, type VillageLocation } from '../../data/houses';
-import { DESTINATIONS_3D } from '../../data/world3d';
+import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
+import { DESTINATIONS_3D } from '../data/world3d';
 
 interface VillageBuildings3DProps {
   nearbyId: LocationId | null;

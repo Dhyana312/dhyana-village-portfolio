@@ -10,6 +10,7 @@ import {
 import { generateResumePdfBuffer } from '../api/_lib/pdfResumeGenerator.ts';
 import { handlePortfolioGet } from '../api/portfolio.ts';
 import { handleResumeGet } from '../api/resume.ts';
+import { handleContactPost } from '../api/contact.ts';
 import { createPortfolioServerApp } from '../server/src/app.ts';
 
 interface MockTables {
@@ -373,4 +374,109 @@ test('Standalone Express backend serves health, dynamic routes, validation, and 
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test('Contact validates deliverable email domain first, saves, sends owner email before visitor thank-you email', async () => {
+  const tables = buildSampleTables();
+  const insertedRows: Record<string, unknown>[] = [];
+  const updatedRows: Record<string, unknown>[] = [];
+  const callOrder: string[] = [];
+
+  const mockSupabase = {
+    from(table: string) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        gte() { return this; },
+        order() { return this; },
+        limit() { return this; },
+        maybeSingle: async () => ({ data: null, error: null }),
+        insert(row: Record<string, unknown>) {
+          if (table === 'contact_messages') {
+            insertedRows.push(row);
+          }
+          return {
+            select() {
+              return {
+                single: async () => ({
+                  data: { id: 'msg-seq-1', created_at: row.created_at },
+                  error: null,
+                }),
+              };
+            },
+          };
+        },
+        update(patch: Record<string, unknown>) {
+          updatedRows.push(patch);
+          return {
+            eq: async () => ({ error: null }),
+          };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  void tables;
+
+  // 1. Undeliverable domain rejected before DB save or email send
+  const invalidDomainRes = await handleContactPost(
+    new Request('http://localhost/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Prem Patel',
+        email: 'prem@invalid-domain.test',
+        message: 'Testing email domain validation.',
+      }),
+    }),
+    {
+      getSupabase: () => mockSupabase,
+      skipRateLimit: true,
+      verifyEmailDomain: async () => ({
+        valid: false,
+        reason: 'Email domain could not be verified. Please double-check your email address.',
+      }),
+      sendOwnerEmail: async () => {
+        callOrder.push('should-not-run');
+        return { status: 'sent', providerId: '1', error: null };
+      },
+      sendVisitorEmail: async () => ({ status: 'sent', providerId: '2', error: null }),
+    }
+  );
+  assert.equal(invalidDomainRes.status, 400);
+  assert.equal(insertedRows.length, 0);
+  assert.equal(callOrder.length, 0);
+
+  // 2. Valid domain saves, sends owner email FIRST, then sends visitor thank-you email SECOND
+  const okRes = await handleContactPost(
+    new Request('http://localhost/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Prem Patel',
+        email: 'pspatel4105@gmail.com',
+        subject: 'Hello Dhyana',
+        message: 'Great portfolio!',
+      }),
+    }),
+    {
+      getSupabase: () => mockSupabase,
+      skipRateLimit: true,
+      verifyEmailDomain: async () => ({ valid: true }),
+      sendOwnerEmail: async () => {
+        callOrder.push('owner_start');
+        await new Promise((r) => setTimeout(r, 10));
+        callOrder.push('owner_done');
+        return { status: 'sent', providerId: 'own-1', error: null };
+      },
+      sendVisitorEmail: async () => {
+        callOrder.push('visitor_start');
+        return { status: 'sent', providerId: 'vis-1', error: null };
+      },
+    }
+  );
+  assert.equal(okRes.status, 201);
+  assert.deepEqual(callOrder, ['owner_start', 'owner_done', 'visitor_start']);
+  assert.equal(insertedRows.length, 1);
+  assert.equal(updatedRows[0].owner_email_status, 'sent');
+  assert.equal(updatedRows[0].visitor_email_status, 'sent');
 });

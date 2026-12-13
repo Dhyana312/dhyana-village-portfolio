@@ -1,4 +1,5 @@
 import { createHash, createHmac } from 'node:crypto';
+import { resolve4, resolveMx } from 'node:dns/promises';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type DeviceType = 'desktop' | 'tablet' | 'mobile';
@@ -35,7 +36,80 @@ export function computeDedupeHash(email: string, message: string): string {
 export function isValidEmail(email: string): boolean {
   const trimmed = email.trim();
   if (trimmed.length < 5 || trimmed.length > 254) return false;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
+  const parts = trimmed.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (
+    !local ||
+    !domain ||
+    local.length > 64 ||
+    local.startsWith('.') ||
+    local.endsWith('.') ||
+    local.includes('..') ||
+    domain.startsWith('.') ||
+    domain.endsWith('.') ||
+    domain.includes('..')
+  ) {
+    return false;
+  }
+  return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(trimmed);
+}
+
+/**
+ * Verifies that an email domain resolves via DNS MX (or A record fallback) so
+ * non-existent or misspelled domains (e.g. @gmial.con) are caught before saving/sending.
+ */
+export async function verifyEmailDomainDeliverable(
+  email: string
+): Promise<{ valid: boolean; reason?: string }> {
+  if (!isValidEmail(email)) {
+    return { valid: false, reason: 'Please enter a valid email address.' };
+  }
+  const domain = email.trim().split('@')[1].toLowerCase();
+
+  const withTimeout = <T>(p: Promise<T>, ms = 1500): Promise<T> =>
+    Promise.race([
+      p,
+      new Promise<T>((_, reject) => {
+        setTimeout(() => reject(new Error('DNS_TIMEOUT')), ms);
+      }),
+    ]);
+
+  try {
+    const mxRecords = await withTimeout(resolveMx(domain));
+    const hasValidMx = mxRecords.some(
+      (r) => typeof r.exchange === 'string' && r.exchange.trim().length > 0 && r.exchange.trim() !== '.'
+    );
+    if (hasValidMx) {
+      return { valid: true };
+    }
+    return {
+      valid: false,
+      reason: 'That email domain does not accept incoming email. Please check for typos.',
+    };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code || '';
+    if (code === 'ENOTFOUND' || code === 'ENODATA' || code === 'ENOTIMP') {
+      try {
+        const aRecords = await withTimeout(resolve4(domain));
+        if (aRecords.length > 0) return { valid: true };
+      } catch (aErr) {
+        const aCode = (aErr as NodeJS.ErrnoException)?.code || '';
+        if (aCode === 'ENOTFOUND' || aCode === 'ENODATA') {
+          return {
+            valid: false,
+            reason: 'Email domain could not be verified. Please double-check your email address.',
+          };
+        }
+      }
+      return {
+        valid: false,
+        reason: 'Email domain could not be verified. Please double-check your email address.',
+      };
+    }
+    // Fail open only on transient DNS timeouts/network errors
+    return { valid: true };
+  }
 }
 
 export function sanitizeText(value: unknown, maxLength: number): string {

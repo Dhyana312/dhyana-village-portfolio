@@ -10,6 +10,7 @@ import {
   sanitizeReferrerHost,
   sanitizeSessionId,
   sanitizeText,
+  verifyEmailDomainDeliverable,
 } from './_lib/security.ts';
 import {
   sendOwnerNotificationEmail,
@@ -21,6 +22,7 @@ import { recordSessionAndEvent } from './_lib/analyticsStore.ts';
 
 export interface ContactHandlerDeps {
   getSupabase?: () => SupabaseClient;
+  verifyEmailDomain?: (email: string) => Promise<{ valid: boolean; reason?: string }>;
   sendOwnerEmail?: (input: EmailPayloadInput) => Promise<EmailSendResult>;
   sendVisitorEmail?: (
     input: Pick<EmailPayloadInput, 'visitorName' | 'visitorEmail'>
@@ -84,6 +86,22 @@ export async function handleContactPost(
         { ok: false, error: 'Please enter a valid email address.' },
         { status: 400 }
       );
+    }
+
+    // Check mail domain reachability when running live (or when an explicit verifier is injected)
+    const shouldVerifyDomain = Boolean(deps.verifyEmailDomain) || !deps.sendOwnerEmail;
+    if (shouldVerifyDomain) {
+      const verifier = deps.verifyEmailDomain ?? verifyEmailDomainDeliverable;
+      const domainCheck = await verifier(email);
+      if (!domainCheck.valid) {
+        return Response.json(
+          {
+            ok: false,
+            error: domainCheck.reason || 'Please enter a valid deliverable email address.',
+          },
+          { status: 400 }
+        );
+      }
     }
 
     if (message.length < 5) {
@@ -202,23 +220,22 @@ export async function handleContactPost(
       });
     }
 
-    // 6. Send owner notification and visitor acknowledgement emails independently
+    // 6. Send owner notification FIRST, then visitor thank-you acknowledgement SECOND
     const sendOwner = deps.sendOwnerEmail ?? sendOwnerNotificationEmail;
     const sendVisitor = deps.sendVisitorEmail ?? sendVisitorAcknowledgementEmail;
 
-    const [ownerRes, visitorRes] = await Promise.all([
-      sendOwner({
-        visitorName: name,
-        visitorEmail: email,
-        subject,
-        message,
-        receivedAtIso,
-      }),
-      sendVisitor({
-        visitorName: name,
-        visitorEmail: email,
-      }),
-    ]);
+    const ownerRes = await sendOwner({
+      visitorName: name,
+      visitorEmail: email,
+      subject,
+      message,
+      receivedAtIso,
+    });
+
+    const visitorRes = await sendVisitor({
+      visitorName: name,
+      visitorEmail: email,
+    });
 
     // 7. Record exact individual email delivery outcomes in Supabase
     const { error: statusUpdateError } = await supabase

@@ -118,6 +118,12 @@ REVOKE ALL ON TABLE public.anonymous_sessions FROM anon, authenticated;
 REVOKE ALL ON TABLE public.analytics_events FROM anon, authenticated;
 REVOKE ALL ON TABLE public.api_rate_limits FROM anon, authenticated;
 
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE public.contact_messages TO service_role;
+GRANT ALL ON TABLE public.anonymous_sessions TO service_role;
+GRANT ALL ON TABLE public.analytics_events TO service_role;
+GRANT ALL ON TABLE public.api_rate_limits TO service_role;
+
 DROP POLICY IF EXISTS "deny_all_contact_messages" ON public.contact_messages;
 CREATE POLICY "deny_all_contact_messages"
   ON public.contact_messages

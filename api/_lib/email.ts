@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
 export type EmailDeliveryStatus = 'sent' | 'failed';
@@ -51,8 +52,16 @@ function getEmailConfig(overrides?: EmailServiceOverrides) {
     process.env.OWNER_EMAIL ??
     'dhyanadave312@gmail.com'
   ).trim();
+  const smtpUser = (process.env.SMTP_USER ?? process.env.GMAIL_USER ?? '').trim();
+  const smtpPass = (process.env.SMTP_PASS ?? process.env.GMAIL_APP_PASSWORD ?? '').trim();
+  const smtpHost = (process.env.SMTP_HOST ?? 'smtp.gmail.com').trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const smtpFrom = (
+    process.env.SMTP_FROM ||
+    (smtpUser ? `Dhyana Dave <${smtpUser}>` : emailFrom)
+  ).trim();
 
-  return { apiKey, emailFrom, ownerEmail };
+  return { apiKey, emailFrom, ownerEmail, smtpUser, smtpPass, smtpHost, smtpPort, smtpFrom };
 }
 
 function formatReadableTimestamp(iso: string): string {
@@ -69,6 +78,50 @@ function formatReadableTimestamp(iso: string): string {
   }
 }
 
+async function sendViaSmtp(
+  params: {
+    to: string[];
+    replyTo?: string;
+    subject: string;
+    html: string;
+    text: string;
+  },
+  config: ReturnType<typeof getEmailConfig>
+): Promise<EmailSendResult> {
+  try {
+    const transporter = nodemailer.createTransport({
+      host: config.smtpHost,
+      port: config.smtpPort,
+      secure: config.smtpPort === 465,
+      auth: {
+        user: config.smtpUser,
+        pass: config.smtpPass,
+      },
+    });
+
+    const info = await transporter.sendMail({
+      from: config.smtpFrom,
+      to: params.to.join(', '),
+      replyTo: params.replyTo,
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+    });
+
+    return {
+      status: 'sent',
+      providerId: info.messageId || 'smtp-sent',
+      error: null,
+    };
+  } catch (err) {
+    return {
+      status: 'failed',
+      providerId: null,
+      error: err instanceof Error ? err.message : 'SMTP delivery failed.',
+    };
+  }
+}
+
 async function sendViaResend(
   params: {
     to: string[];
@@ -79,17 +132,23 @@ async function sendViaResend(
   },
   overrides?: EmailServiceOverrides
 ): Promise<EmailSendResult> {
-  const { apiKey, emailFrom } = getEmailConfig(overrides);
+  const config = getEmailConfig(overrides);
+  const { apiKey, emailFrom, smtpUser, smtpPass } = config;
 
-  if (!overrides?.resendClient && !apiKey) {
-    return {
-      status: 'failed',
-      providerId: null,
-      error: 'RESEND_API_KEY is not configured in environment variables.',
-    };
-  }
-
-  if (!emailFrom) {
+  // Prefer Resend when explicitly mocked or configured with API key + sender,
+  // or fall back transparently to Gmail/SMTP when SMTP credentials are configured.
+  if (!overrides?.resendClient && (!apiKey || !emailFrom)) {
+    if (smtpUser && smtpPass) {
+      return sendViaSmtp(params, config);
+    }
+    if (!apiKey) {
+      return {
+        status: 'failed',
+        providerId: null,
+        error:
+          'Email delivery is not configured yet (set SMTP_USER + SMTP_PASS for Gmail SMTP, or RESEND_API_KEY + EMAIL_FROM for Resend).',
+      };
+    }
     return {
       status: 'failed',
       providerId: null,
@@ -109,6 +168,9 @@ async function sendViaResend(
     });
 
     if (error) {
+      if (!overrides?.resendClient && smtpUser && smtpPass) {
+        return sendViaSmtp(params, config);
+      }
       return {
         status: 'failed',
         providerId: null,
@@ -130,6 +192,9 @@ async function sendViaResend(
       error: null,
     };
   } catch (err) {
+    if (!overrides?.resendClient && smtpUser && smtpPass) {
+      return sendViaSmtp(params, config);
+    }
     return {
       status: 'failed',
       providerId: null,

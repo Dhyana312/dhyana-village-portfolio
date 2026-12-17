@@ -8,6 +8,7 @@ import {
   RIVER_CURVE,
   TRAIL_CURVE,
   distanceToRiver,
+  distanceToTrail,
   getBridgeArchY,
   getTerrainHeight,
 } from '../data/world3d';
@@ -135,17 +136,19 @@ export function VillageTerrain({
       }
 
       const distToBridge = Math.hypot(pt.x - BRIDGE_INFO.pos.x, pt.z - BRIDGE_INFO.pos.z);
-      // Scatter shoreline rocks along the curving river outside the wooden bridge deck
-      if (i % 4 === 0 && distToBridge > 3.6 && Math.abs(pt.x) < 92) {
+      // Scatter shoreline rocks along the curving river outside the wooden bridge deck and trail
+      if (i % 4 === 0 && distToBridge > 4.2 && Math.abs(pt.x) < 92) {
         const side = i % 8 === 0 ? 1 : -1;
-        const rp = pt.clone().addScaledVector(perp, side * (2.9 + (i % 3) * 0.35));
-        const sc = 0.52 + (i % 4) * 0.12;
-        bRocks.push({
-          pos: [rp.x, sc * 0.2, rp.z],
-          scale: [sc * 1.25, sc * 0.72, sc],
-          rot: (i * 0.8) % Math.PI,
-          color: rockColors[i % rockColors.length],
-        });
+        const rp = pt.clone().addScaledVector(perp, side * (3.1 + (i % 3) * 0.35));
+        if (distanceToTrail(rp.x, rp.z) > 3.6) {
+          const sc = 0.52 + (i % 4) * 0.12;
+          bRocks.push({
+            pos: [rp.x, getTerrainHeight(rp.x, rp.z) + sc * 0.18, rp.z],
+            scale: [sc * 1.25, sc * 0.72, sc],
+            rot: (i * 0.8) % Math.PI,
+            color: rockColors[i % rockColors.length],
+          });
+        }
       }
 
       // Stones sticking out gently from the turquoise current away from bridge center
@@ -374,17 +377,22 @@ export function VillageTerrain({
         </mesh>
       ))}
 
-      {/* Long Horizon-to-Horizon Winding 3D River (matching Photo 3 — never cut off!) */}
+      {/* Long Horizon-to-Horizon Winding 3D River with Realistic Depth & Clear Water */}
       <mesh geometry={riverBedGeo} receiveShadow>
-        <meshStandardMaterial color="#1D6785" roughness={0.86} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#124758" roughness={0.9} side={THREE.DoubleSide} />
       </mesh>
       <mesh ref={streamSurfaceRef} geometry={riverWaterGeo} receiveShadow>
-        <meshStandardMaterial
-          color="#46BCE1"
-          roughness={0.13}
+        <meshPhysicalMaterial
+          color="#1D95B8"
+          emissive="#093849"
+          emissiveIntensity={0.14}
+          roughness={0.05}
           metalness={0.18}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          reflectivity={0.9}
           transparent
-          opacity={0.9}
+          opacity={0.84}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -395,8 +403,8 @@ export function VillageTerrain({
             position={sh.pos}
             rotation={[-Math.PI / 2, 0, sh.rotY + Math.PI / 2]}
           >
-            <capsuleGeometry args={[0.055, sh.len, 4, 8]} />
-            <meshBasicMaterial color="#C8F3FF" transparent opacity={0.48} />
+            <capsuleGeometry args={[0.045, sh.len, 4, 8]} />
+            <meshBasicMaterial color="#D6F8FF" transparent opacity={0.42} />
           </mesh>
         ))}
       </group>
@@ -536,15 +544,27 @@ export function VillageTerrain({
         )}
       </group>
 
-      {/* Ponds */}
+      {/* Ponds with realistic translucent reflective water over deep pond bed */}
       <group position={[11.5, 0, 26]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
           <circleGeometry args={[4.4, 24]} />
           <meshStandardMaterial color="#21833C" roughness={0.85} />
         </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+          <circleGeometry args={[3.9, 24]} />
+          <meshStandardMaterial color="#114C5E" roughness={0.92} />
+        </mesh>
         <mesh ref={pond1Ref} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} receiveShadow>
           <circleGeometry args={[3.9, 24]} />
-          <meshStandardMaterial color="#43B7DC" roughness={0.16} metalness={0.16} />
+          <meshPhysicalMaterial
+            color="#229EC2"
+            roughness={0.05}
+            metalness={0.18}
+            clearcoat={1}
+            clearcoatRoughness={0.06}
+            transparent
+            opacity={0.84}
+          />
         </mesh>
         <mesh position={[-1.2, 0.09, 0.8]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.55, 12]} />
@@ -561,13 +581,25 @@ export function VillageTerrain({
       </group>
 
       <group position={[-12.5, 0, -39]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
           <circleGeometry args={[4.1, 24]} />
           <meshStandardMaterial color="#21833C" roughness={0.85} />
         </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+          <circleGeometry args={[3.6, 24]} />
+          <meshStandardMaterial color="#114C5E" roughness={0.92} />
+        </mesh>
         <mesh ref={pond2Ref} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} receiveShadow>
           <circleGeometry args={[3.6, 24]} />
-          <meshStandardMaterial color="#43B7DC" roughness={0.16} metalness={0.16} />
+          <meshPhysicalMaterial
+            color="#229EC2"
+            roughness={0.05}
+            metalness={0.18}
+            clearcoat={1}
+            clearcoatRoughness={0.06}
+            transparent
+            opacity={0.84}
+          />
         </mesh>
         <mesh position={[0.9, 0.09, 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.5, 12]} />

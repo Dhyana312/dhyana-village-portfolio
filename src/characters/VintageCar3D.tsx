@@ -87,6 +87,7 @@ export function VintageCar3D({
 
   return (
     <group
+      scale={1.24}
       onClick={(e) => {
         if (onClick) {
           e.stopPropagation();
@@ -103,8 +104,8 @@ export function VintageCar3D({
         if (onClick) document.body.style.cursor = 'auto';
       }}
     >
-      {/* Underbody Shadow Disc */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
+      {/* Underbody Shadow Disc hovering slightly off pavement */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
         <circleGeometry args={[1.65, 24]} />
         <meshBasicMaterial color="#183A20" transparent opacity={0.34} />
       </mesh>
@@ -184,23 +185,23 @@ export function VintageCar3D({
         </mesh>
       ))}
 
-      {/* Interior Cockpit Floor & Roadster Seat */}
-      <mesh position={[0, 0.36, -0.08]}>
-        <boxGeometry args={[1.14, 0.14, 1.22]} />
-        <meshStandardMaterial color="#1F1917" roughness={0.9} />
+      {/* Interior Cockpit Floor & Deep Roadster Seat */}
+      <mesh position={[0, 0.3, -0.04]}>
+        <boxGeometry args={[1.16, 0.12, 1.3]} />
+        <meshStandardMaterial color="#181312" roughness={0.92} />
       </mesh>
       {/* Bench Seat Cushion */}
-      <mesh position={[0, 0.48, -0.26]} castShadow>
-        <boxGeometry args={[1.08, 0.18, 0.56]} />
+      <mesh position={[0, 0.45, -0.25]} castShadow>
+        <boxGeometry args={[1.08, 0.16, 0.56]} />
         <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
       </mesh>
-      {/* High-Back Roadster Seat Back & Headrest */}
-      <mesh position={[0, 0.78, -0.52]} rotation={[-0.18, 0, 0]} castShadow>
-        <boxGeometry args={[1.06, 0.54, 0.16]} />
+      {/* High-Back Roadster Seat Back & Headrest (roomy cockpit for seated driver) */}
+      <mesh position={[0, 0.77, -0.58]} rotation={[-0.18, 0, 0]} castShadow>
+        <boxGeometry args={[1.08, 0.54, 0.15]} />
         <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
       </mesh>
-      <mesh position={[0, 1.09, -0.59]} rotation={[-0.12, 0, 0]} castShadow>
-        <capsuleGeometry args={[0.13, 0.18, 6, 10]} />
+      <mesh position={[0, 1.07, -0.66]} rotation={[-0.12, 0, 0]} castShadow>
+        <capsuleGeometry args={[0.12, 0.18, 6, 10]} />
         <meshStandardMaterial color={SEAT_DARK} roughness={0.75} />
       </mesh>
 

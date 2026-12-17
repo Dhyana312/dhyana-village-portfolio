@@ -62,37 +62,40 @@ function computeBridgeTransform() {
 export const BRIDGE_INFO = computeBridgeTransform();
 
 /**
- * Long continuous S-curve river running perpendicularly beneath the bridge and winding
- * far across both sides of the valley out to x = -120..+120 so its ends never look cut off.
+ * Long continuous S-curve river running perpendicularly beneath the bridge at z = -8.5
+ * and winding cleanly East-West across x = -125..+125 inside the z = [-11.5 .. -5.8] corridor
+ * so no cottage, Tech Pavilion, or welcome board ever sits in water.
  */
 function buildRiverCurve(): THREE.CatmullRomCurve3 {
+  const bx = BRIDGE_INFO.pos.x;
+  const bz = BRIDGE_INFO.pos.z;
   const dir = new THREE.Vector3(
     Math.cos(BRIDGE_INFO.rotY),
     0,
     -Math.sin(BRIDGE_INFO.rotY)
   ).normalize();
-  const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
 
-  const p = (along: number, bend: number) =>
-    BRIDGE_INFO.pos
-      .clone()
-      .addScaledVector(dir, along)
-      .addScaledVector(perp, bend)
-      .setY(0);
+  const underLeft = BRIDGE_INFO.pos.clone().addScaledVector(dir, -4.5).setY(0);
+  const underRight = BRIDGE_INFO.pos.clone().addScaledVector(dir, 4.5).setY(0);
+  // Keep x ordering deterministic from West (-125) to East (+125)
+  const westBridge = underLeft.x < underRight.x ? underLeft : underRight;
+  const eastBridge = underLeft.x < underRight.x ? underRight : underLeft;
 
   return new THREE.CatmullRomCurve3(
     [
-      p(-125, 22),
-      p(-85, -14),
-      p(-48, 12),
-      p(-22, -6),
-      p(-5.5, 0),
-      BRIDGE_INFO.pos.clone().setY(0),
-      p(5.5, 0),
-      p(24, 7),
-      p(52, -11),
-      p(90, 15),
-      p(125, -18),
+      new THREE.Vector3(-125, 0, -7.2),
+      new THREE.Vector3(-90, 0, -10.8),
+      new THREE.Vector3(-56, 0, -6.2),
+      new THREE.Vector3(-28, 0, -9.8),
+      new THREE.Vector3(Math.min(-14, westBridge.x - 9), 0, -6.4),
+      westBridge,
+      new THREE.Vector3(bx, 0, bz),
+      eastBridge,
+      new THREE.Vector3(Math.max(14, eastBridge.x + 9), 0, -10.2),
+      new THREE.Vector3(30, 0, -6.8),
+      new THREE.Vector3(60, 0, -10.8),
+      new THREE.Vector3(94, 0, -6.5),
+      new THREE.Vector3(125, 0, -9.5),
     ],
     false,
     'catmullrom',

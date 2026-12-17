@@ -22,10 +22,10 @@ interface DhyanaCharacter3DProps {
   onProgressSample?: (t: number) => void;
 }
 
-const SKIN_COLOR = '#D8A47F';
-const SKIN_SHADE = '#C78F6B';
-const HAIR_COLOR = '#1D1715';
-const HAIR_SHADE = '#2A211D';
+const SKIN_COLOR = '#DFA882';
+const SKIN_SHADE = '#CC926D';
+const HAIR_COLOR = '#1A1311';
+const HAIR_SHADE = '#2B1F1B';
 
 /**
  * Stylized 3D Dhyana character + 3D Red Vintage Roadster:
@@ -55,6 +55,8 @@ export function DhyanaCharacter3D({
 
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
+  const leftKneeRef = useRef<THREE.Group>(null);
+  const rightKneeRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const leftForearmRef = useRef<THREE.Group>(null);
@@ -131,9 +133,12 @@ export function DhyanaCharacter3D({
         : slopeTan.clone();
 
     if (carRootRef.current) {
-      carRootRef.current.position.set(carPos.x, carPos.y, carPos.z);
-      const lookTarget = carPos.clone().add(driveVec);
-      lookMat.current.lookAt(lookTarget, carPos, upVec.current);
+      // Elevate onto the visible top surface of the cobblestone trail & bridge deck so tires never sink
+      const onBridgeFrac = Math.min(1, Math.max(0, carPos.y / 0.18));
+      const roadHeightOffset = THREE.MathUtils.lerp(0.088, 0.025, onBridgeFrac);
+      carRootRef.current.position.set(carPos.x, carPos.y + roadHeightOffset, carPos.z);
+      const lookTarget = new THREE.Vector3(carPos.x, carPos.y + roadHeightOffset, carPos.z).add(driveVec);
+      lookMat.current.lookAt(lookTarget, carRootRef.current.position, upVec.current);
       targetQuat.current.setFromRotationMatrix(lookMat.current);
 
       if (reducedMotion) {
@@ -150,14 +155,19 @@ export function DhyanaCharacter3D({
       setWheelSpinSpeed(nextWheelSpeed);
     }
 
-    // Stand beside left-front of car when parked at entrance; ride neatly in cockpit seat when moving/exploring
+    // Stand beside left-front of car when parked at entrance; ride deeply INSIDE cockpit seat when exploring
     if (charRootRef.current && carRootRef.current) {
-      const standPos = getTrailPointWithBridge(0.004);
-      standPos.x -= 1.55;
+      const charScale = THREE.MathUtils.lerp(1.12, 0.95, rideBlend);
+      charRootRef.current.scale.setScalar(charScale);
 
-      const driverSeatOffset = new THREE.Vector3(0, 0.28, -0.24);
+      const standPos = getTrailPointWithBridge(0.004);
+      standPos.x -= 1.85;
+      standPos.y += 0.085;
+
+      // Seat pelvis right on bench cushion inside the scaled VintageCar3D cockpit
+      const driverSeatOffset = new THREE.Vector3(0, -0.35, -0.26);
       driverSeatOffset.applyQuaternion(carRootRef.current.quaternion);
-      const seatedPos = carPos.clone().add(driverSeatOffset);
+      const seatedPos = carRootRef.current.position.clone().add(driverSeatOffset);
 
       const finalCharPos = standPos.lerp(seatedPos, rideBlend);
       charRootRef.current.position.copy(finalCharPos);
@@ -182,53 +192,61 @@ export function DhyanaCharacter3D({
     if (leftEyelidRef.current) leftEyelidRef.current.scale.y = lidScaleY;
     if (rightEyelidRef.current) rightEyelidRef.current.scale.y = lidScaleY;
 
-    // Animate seated driving posture vs standing entrance wave
+    // Animate seated driving posture (knees bent inside footwell, torso upright in cockpit) vs standing entrance wave
     if (rideBlend > 0.35) {
-      // Seated cleanly inside vintage car seat with knees bent forward and hands gripping steering wheel
-      const roadVibration = moving && !reducedMotion ? Math.sin(elapsed * 18) * 0.012 : Math.sin(elapsed * 2) * 0.008;
+      const roadVibration = moving && !reducedMotion ? Math.sin(elapsed * 18) * 0.01 : Math.sin(elapsed * 2) * 0.006;
       if (bodyRef.current) bodyRef.current.position.y = roadVibration;
       if (leftLegRef.current) {
-        leftLegRef.current.rotation.x = -1.32;
-        leftLegRef.current.position.y = 0.96;
+        leftLegRef.current.rotation.x = -1.48;
+        leftLegRef.current.position.y = 1.04;
       }
       if (rightLegRef.current) {
-        rightLegRef.current.rotation.x = -1.32;
-        rightLegRef.current.position.y = 0.96;
+        rightLegRef.current.rotation.x = -1.48;
+        rightLegRef.current.position.y = 1.04;
       }
+      if (leftKneeRef.current) {
+        leftKneeRef.current.rotation.x = 0.45;
+        leftKneeRef.current.scale.y = 0.62;
+      }
+      if (rightKneeRef.current) {
+        rightKneeRef.current.rotation.x = 0.45;
+        rightKneeRef.current.scale.y = 0.62;
+      }
+
       if (upperTorsoRef.current) {
         upperTorsoRef.current.rotation.y = THREE.MathUtils.lerp(upperTorsoRef.current.rotation.y, 0, dt * 6);
       }
       if (hairBackRef.current) {
-        hairBackRef.current.rotation.x = moving ? 0.22 + Math.sin(elapsed * 9) * 0.05 : 0.06;
+        hairBackRef.current.rotation.x = moving ? 0.16 + Math.sin(elapsed * 8.5) * 0.04 : 0.04;
       }
       if (backpackRef.current) {
-        backpackRef.current.position.y = 1.42;
+        backpackRef.current.position.set(0, 1.38, -0.15);
+        backpackRef.current.scale.setScalar(0.58);
       }
 
       if (!moving && actionState === 'celebrate' && !reducedMotion) {
-        // Cheer/wave joyfully from the open-top car when opening a cottage!
         if (leftArmRef.current) {
-          leftArmRef.current.rotation.z = 2.15 + Math.sin(elapsed * 6) * 0.14;
+          leftArmRef.current.rotation.z = 2.05 + Math.sin(elapsed * 6) * 0.14;
           leftArmRef.current.rotation.x = -0.15;
         }
         if (rightArmRef.current) {
-          rightArmRef.current.rotation.z = -2.15 - Math.sin(elapsed * 6) * 0.14;
+          rightArmRef.current.rotation.z = -2.05 - Math.sin(elapsed * 6) * 0.14;
           rightArmRef.current.rotation.x = -0.15;
         }
         if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.25;
         if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.25;
       } else {
-        // Grip steering wheel naturally
+        // Grip steering wheel naturally inside cabin
         if (leftArmRef.current) {
-          leftArmRef.current.rotation.x = -0.82;
-          leftArmRef.current.rotation.z = -0.18;
+          leftArmRef.current.rotation.x = -0.94;
+          leftArmRef.current.rotation.z = -0.22;
         }
         if (rightArmRef.current) {
-          rightArmRef.current.rotation.x = -0.82;
-          rightArmRef.current.rotation.z = 0.18;
+          rightArmRef.current.rotation.x = -0.94;
+          rightArmRef.current.rotation.z = 0.22;
         }
-        if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.45;
-        if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.45;
+        if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.35;
+        if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.35;
       }
 
       if (headRef.current && !reducedMotion) {
@@ -239,7 +257,6 @@ export function DhyanaCharacter3D({
         headRef.current.rotation.z = 0;
       }
     } else if (!reducedMotion) {
-      // Standing beside parked car at Village Entrance!
       const breath = Math.sin(elapsed * 2.1) * 0.015;
       if (bodyRef.current) bodyRef.current.position.y = breath;
       if (leftLegRef.current) {
@@ -250,11 +267,22 @@ export function DhyanaCharacter3D({
         rightLegRef.current.rotation.x = THREE.MathUtils.lerp(rightLegRef.current.rotation.x, 0, dt * 8);
         rightLegRef.current.position.y = 1.08;
       }
+      if (leftKneeRef.current) {
+        leftKneeRef.current.rotation.x = THREE.MathUtils.lerp(leftKneeRef.current.rotation.x, 0, dt * 8);
+        leftKneeRef.current.scale.y = THREE.MathUtils.lerp(leftKneeRef.current.scale.y, 1, dt * 8);
+      }
+      if (rightKneeRef.current) {
+        rightKneeRef.current.rotation.x = THREE.MathUtils.lerp(rightKneeRef.current.rotation.x, 0, dt * 8);
+        rightKneeRef.current.scale.y = THREE.MathUtils.lerp(rightKneeRef.current.scale.y, 1, dt * 8);
+      }
       if (upperTorsoRef.current) upperTorsoRef.current.rotation.y = 0;
       if (hairBackRef.current) {
         hairBackRef.current.rotation.x = 0.03 + Math.sin(elapsed * 1.6) * 0.02;
       }
-      if (backpackRef.current) backpackRef.current.position.y = 1.42;
+      if (backpackRef.current) {
+        backpackRef.current.position.set(0, 1.4, -0.17);
+        backpackRef.current.scale.setScalar(0.84);
+      }
 
       if (actionState === 'wave') {
         if (rightArmRef.current) {
@@ -303,7 +331,7 @@ export function DhyanaCharacter3D({
           onClick={isStandingAtEntrance ? onStartRide : undefined}
         />
         {isStandingAtEntrance && (
-          <Html position={[0, 1.85, 0]} center distanceFactor={14} style={{ pointerEvents: 'none' }}>
+          <Html position={[0, 2.15, 0]} center distanceFactor={14} style={{ pointerEvents: 'none' }}>
             <div className="animate-prompt-bounce whitespace-nowrap border-2 border-[#493323] bg-[#FFF2D5] px-2 py-0.5 font-pixel-label text-[7px] text-[#493323] shadow-[2px_2px_0_#493323]">
               🚗 CLICK OR SCROLL TO RIDE
             </div>
@@ -311,12 +339,12 @@ export function DhyanaCharacter3D({
         )}
       </group>
 
-      {/* Personalized 3D Dhyana Character (stands beside car at start, rides inside car along village trail) */}
+      {/* Personalized Realistic Stylized 3D Dhyana Character */}
       <group ref={charRootRef} scale={1.12}>
         {/* Ground Contact Shadow when standing outside */}
         {isStandingAtEntrance && (
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
-            <circleGeometry args={[0.5, 20]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[0.48, 20]} />
             <meshBasicMaterial color="#1D4B26" transparent opacity={0.34} />
           </mesh>
         )}
@@ -324,51 +352,63 @@ export function DhyanaCharacter3D({
         <group ref={bodyRef}>
           {/* Waistband connecting wide-leg trousers */}
           <mesh position={[0, 1.07, 0]} castShadow>
-            <cylinderGeometry args={[0.215, 0.25, 0.16, 16]} />
-            <meshStandardMaterial color="#262426" roughness={0.85} />
+            <cylinderGeometry args={[0.205, 0.24, 0.16, 18]} />
+            <meshStandardMaterial color="#242226" roughness={0.84} />
           </mesh>
 
-          {/* Right Leg (Wide-Leg Printed Trouser + White Sneaker) */}
-          <group ref={rightLegRef} position={[-0.125, 1.08, 0]}>
-            <mesh position={[0, -0.49, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.135, 0.21, 0.94, 16]} />
-              <meshStandardMaterial map={trouserTex} roughness={0.88} />
+          {/* Right Articulated Leg (Thigh + Knee/Calf + Sneaker) */}
+          <group ref={rightLegRef} position={[-0.12, 1.08, 0]}>
+            <mesh position={[0, -0.22, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.13, 0.16, 0.44, 16]} />
+              <meshStandardMaterial map={trouserTex} roughness={0.84} />
             </mesh>
-            <group position={[0, -1.0, 0.05]}>
-              <mesh position={[0, 0.03, 0]} castShadow>
-                <boxGeometry args={[0.17, 0.1, 0.3]} />
-                <meshStandardMaterial color="#F7F7F4" roughness={0.65} />
+            <group ref={rightKneeRef} position={[0, -0.44, 0]}>
+              <mesh position={[0, -0.25, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.16, 0.205, 0.52, 16]} />
+                <meshStandardMaterial map={trouserTex} roughness={0.84} />
               </mesh>
-              <mesh position={[0, -0.035, 0]}>
-                <boxGeometry args={[0.18, 0.045, 0.315]} />
-                <meshStandardMaterial color="#E0DDD5" roughness={0.85} />
-              </mesh>
-              <mesh position={[0, 0.06, 0.08]}>
-                <boxGeometry args={[0.13, 0.04, 0.11]} />
-                <meshStandardMaterial color="#FFFFFF" roughness={0.7} />
-              </mesh>
+              <group position={[0, -0.56, 0.05]}>
+                <mesh position={[0, 0.03, 0]} castShadow>
+                  <boxGeometry args={[0.16, 0.095, 0.28]} />
+                  <meshStandardMaterial color="#F7F7F4" roughness={0.62} />
+                </mesh>
+                <mesh position={[0, -0.032, 0]}>
+                  <boxGeometry args={[0.17, 0.04, 0.295]} />
+                  <meshStandardMaterial color="#E0DDD5" roughness={0.85} />
+                </mesh>
+                <mesh position={[0, 0.058, 0.075]}>
+                  <boxGeometry args={[0.12, 0.038, 0.1]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.65} />
+                </mesh>
+              </group>
             </group>
           </group>
 
-          {/* Left Leg (Wide-Leg Printed Trouser + White Sneaker) */}
-          <group ref={leftLegRef} position={[0.125, 1.08, 0]}>
-            <mesh position={[0, -0.49, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.135, 0.21, 0.94, 16]} />
-              <meshStandardMaterial map={trouserTex} roughness={0.88} />
+          {/* Left Articulated Leg (Thigh + Knee/Calf + Sneaker) */}
+          <group ref={leftLegRef} position={[0.12, 1.08, 0]}>
+            <mesh position={[0, -0.22, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.13, 0.16, 0.44, 16]} />
+              <meshStandardMaterial map={trouserTex} roughness={0.84} />
             </mesh>
-            <group position={[0, -1.0, 0.05]}>
-              <mesh position={[0, 0.03, 0]} castShadow>
-                <boxGeometry args={[0.17, 0.1, 0.3]} />
-                <meshStandardMaterial color="#F7F7F4" roughness={0.65} />
+            <group ref={leftKneeRef} position={[0, -0.44, 0]}>
+              <mesh position={[0, -0.25, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.16, 0.205, 0.52, 16]} />
+                <meshStandardMaterial map={trouserTex} roughness={0.84} />
               </mesh>
-              <mesh position={[0, -0.035, 0]}>
-                <boxGeometry args={[0.18, 0.045, 0.315]} />
-                <meshStandardMaterial color="#E0DDD5" roughness={0.85} />
-              </mesh>
-              <mesh position={[0, 0.06, 0.08]}>
-                <boxGeometry args={[0.13, 0.04, 0.11]} />
-                <meshStandardMaterial color="#FFFFFF" roughness={0.7} />
-              </mesh>
+              <group position={[0, -0.56, 0.05]}>
+                <mesh position={[0, 0.03, 0]} castShadow>
+                  <boxGeometry args={[0.16, 0.095, 0.28]} />
+                  <meshStandardMaterial color="#F7F7F4" roughness={0.62} />
+                </mesh>
+                <mesh position={[0, -0.032, 0]}>
+                  <boxGeometry args={[0.17, 0.04, 0.295]} />
+                  <meshStandardMaterial color="#E0DDD5" roughness={0.85} />
+                </mesh>
+                <mesh position={[0, 0.058, 0.075]}>
+                  <boxGeometry args={[0.12, 0.038, 0.1]} />
+                  <meshStandardMaterial color="#FFFFFF" roughness={0.65} />
+                </mesh>
+              </group>
             </group>
           </group>
 
@@ -387,26 +427,25 @@ export function DhyanaCharacter3D({
               <meshStandardMaterial color={SKIN_COLOR} roughness={0.72} />
             </mesh>
 
-            {/* Small Brown Fantasy Backpack with Rounded Leather Flap & Straps */}
-            <group ref={backpackRef} position={[0, 1.42, -0.21]}>
+            {/* Compact Sleek Brown Fantasy Backpack with Rounded Flap */}
+            <group ref={backpackRef} position={[0, 1.4, -0.17]} scale={0.84}>
               <mesh castShadow>
-                <capsuleGeometry args={[0.14, 0.16, 8, 14]} />
-                <meshStandardMaterial color="#8B542F" roughness={0.68} />
+                <capsuleGeometry args={[0.115, 0.15, 8, 14]} />
+                <meshStandardMaterial color="#8B542F" roughness={0.62} />
               </mesh>
-              <mesh position={[0, 0.08, -0.02]} scale={[1.18, 0.72, 1.05]} castShadow>
-                <sphereGeometry args={[0.155, 14, 12]} />
-                <meshStandardMaterial color="#6D3F20" roughness={0.72} />
+              <mesh position={[0, 0.075, -0.015]} scale={[1.12, 0.65, 1.02]} castShadow>
+                <sphereGeometry args={[0.13, 14, 12]} />
+                <meshStandardMaterial color="#6D3F20" roughness={0.66} />
               </mesh>
-              {/* Shoulder straps */}
-              {[-0.12, 0.12].map((sx, si) => (
-                <mesh key={si} position={[sx, 0.1, 0.12]} rotation={[0.35, 0, 0]} castShadow>
-                  <boxGeometry args={[0.045, 0.28, 0.035]} />
-                  <meshStandardMaterial color="#593218" roughness={0.78} />
+              {[-0.1, 0.1].map((sx, si) => (
+                <mesh key={si} position={[sx, 0.09, 0.1]} rotation={[0.35, 0, 0]}>
+                  <boxGeometry args={[0.035, 0.24, 0.025]} />
+                  <meshStandardMaterial color="#593218" roughness={0.74} />
                 </mesh>
               ))}
-              <mesh position={[0, 0.02, -0.14]}>
-                <boxGeometry args={[0.075, 0.075, 0.04]} />
-                <meshStandardMaterial color="#F4C542" roughness={0.3} metalness={0.45} />
+              <mesh position={[0, 0.02, -0.118]}>
+                <boxGeometry args={[0.06, 0.06, 0.03]} />
+                <meshStandardMaterial color="#F4C542" roughness={0.28} metalness={0.5} />
               </mesh>
             </group>
 
@@ -470,9 +509,14 @@ export function DhyanaCharacter3D({
             </mesh>
 
             <group ref={headRef} position={[0, 1.94, 0.02]}>
-              <mesh scale={[0.99, 1.06, 0.96]} castShadow receiveShadow>
-                <sphereGeometry args={[0.208, 32, 32]} />
-                <meshStandardMaterial color={SKIN_COLOR} roughness={0.54} />
+              {/* Sculpted realistic oval cranium + contoured chin/jaw */}
+              <mesh scale={[0.98, 1.04, 0.96]} castShadow receiveShadow>
+                <sphereGeometry args={[0.205, 32, 32]} />
+                <meshStandardMaterial color={SKIN_COLOR} roughness={0.5} />
+              </mesh>
+              <mesh position={[0, -0.075, 0.03]} scale={[0.82, 0.72, 0.85]} castShadow>
+                <sphereGeometry args={[0.175, 24, 20]} />
+                <meshStandardMaterial color={SKIN_COLOR} roughness={0.5} />
               </mesh>
 
               {/* Sculpted Ears & Silver Drop Earrings */}
@@ -579,49 +623,60 @@ export function DhyanaCharacter3D({
                 </mesh>
               </group>
 
-              {/* Glossy Smooth Long Dark Hair */}
+              {/* Glossy Natural Layered Dark Hair (no boxy cylinder!) */}
               <group>
-                <mesh position={[0, 0.04, -0.02]} scale={[1.02, 1.07, 1.03]} castShadow>
+                {/* Rounded glossy crown cap */}
+                <mesh position={[0, 0.048, -0.015]} scale={[1.03, 1.06, 1.04]} castShadow>
                   <sphereGeometry args={[0.215, 28, 28, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.46} metalness={0.06} />
+                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.38} metalness={0.08} />
                 </mesh>
-                <mesh position={[-0.08, 0.138, 0.095]} rotation={[0.25, 0.18, 0.42]} castShadow>
-                  <capsuleGeometry args={[0.068, 0.15, 8, 14]} />
-                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.46} metalness={0.06} />
+                {/* Natural forehead parting & soft swooping bangs */}
+                <mesh position={[-0.085, 0.135, 0.095]} rotation={[0.26, 0.18, 0.44]} castShadow>
+                  <capsuleGeometry args={[0.062, 0.14, 8, 14]} />
+                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.38} metalness={0.08} />
                 </mesh>
-                <mesh position={[0.09, 0.148, 0.09]} rotation={[0.22, -0.18, -0.35]} castShadow>
-                  <capsuleGeometry args={[0.06, 0.14, 8, 14]} />
-                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.46} metalness={0.06} />
+                <mesh position={[0.088, 0.142, 0.09]} rotation={[0.24, -0.18, -0.36]} castShadow>
+                  <capsuleGeometry args={[0.056, 0.135, 8, 14]} />
+                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.38} metalness={0.08} />
                 </mesh>
 
-                <group ref={hairBackRef} position={[0, -0.02, -0.13]}>
-                  <mesh position={[0, -0.22, -0.01]} scale={[1.0, 1.0, 0.54]} castShadow>
-                    <cylinderGeometry args={[0.195, 0.235, 0.56, 20]} />
-                    <meshStandardMaterial color={HAIR_COLOR} roughness={0.48} metalness={0.05} />
+                {/* Sculpted Back Dome + Tapered Layered Flowing Waves (clean from rear view!) */}
+                <group ref={hairBackRef} position={[0, -0.01, -0.1]}>
+                  <mesh position={[0, 0.01, -0.05]} scale={[1.05, 0.95, 0.72]} castShadow>
+                    <sphereGeometry args={[0.19, 24, 20]} />
+                    <meshStandardMaterial color={HAIR_COLOR} roughness={0.4} metalness={0.08} />
                   </mesh>
-                  {[-0.11, 0, 0.11].map((hx, hi) => (
-                    <mesh key={hi} position={[hx, -0.49, -0.01]} rotation={[0.08, 0, 0]} castShadow>
-                      <capsuleGeometry args={[0.065, 0.16, 8, 12]} />
-                      <meshStandardMaterial
-                        color={hi === 1 ? HAIR_SHADE : HAIR_COLOR}
-                        roughness={0.48}
-                        metalness={0.05}
-                      />
+                  {[
+                    { x: -0.125, y: -0.22, z: -0.04, r: 0.062, l: 0.34, rz: -0.08, col: HAIR_COLOR },
+                    { x: -0.055, y: -0.27, z: -0.065, r: 0.07, l: 0.4, rz: -0.03, col: HAIR_SHADE },
+                    { x: 0.02, y: -0.29, z: -0.072, r: 0.072, l: 0.42, rz: 0.02, col: HAIR_COLOR },
+                    { x: 0.09, y: -0.25, z: -0.055, r: 0.066, l: 0.37, rz: 0.06, col: HAIR_SHADE },
+                    { x: 0.135, y: -0.2, z: -0.03, r: 0.058, l: 0.3, rz: 0.1, col: HAIR_COLOR },
+                  ].map((strand, si) => (
+                    <mesh
+                      key={`back-wave-${si}`}
+                      position={[strand.x, strand.y, strand.z]}
+                      rotation={[0.09, 0, strand.rz]}
+                      castShadow
+                    >
+                      <capsuleGeometry args={[strand.r, strand.l, 10, 14]} />
+                      <meshStandardMaterial color={strand.col} roughness={0.42} metalness={0.07} />
                     </mesh>
                   ))}
                 </group>
 
-                <mesh position={[-0.17, -0.18, 0.03]} rotation={[0.12, 0, -0.08]} castShadow>
-                  <capsuleGeometry args={[0.068, 0.34, 10, 14]} />
-                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.46} metalness={0.06} />
+                {/* Soft front shoulder framing locks */}
+                <mesh position={[-0.17, -0.17, 0.035]} rotation={[0.12, 0, -0.09]} castShadow>
+                  <capsuleGeometry args={[0.06, 0.3, 10, 14]} />
+                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.4} metalness={0.08} />
                 </mesh>
-                <mesh position={[-0.19, -0.38, 0.08]} rotation={[0.24, 0, -0.1]} castShadow>
-                  <capsuleGeometry args={[0.056, 0.22, 10, 14]} />
-                  <meshStandardMaterial color={HAIR_SHADE} roughness={0.48} metalness={0.05} />
+                <mesh position={[-0.185, -0.34, 0.075]} rotation={[0.24, 0, -0.1]} castShadow>
+                  <capsuleGeometry args={[0.048, 0.18, 10, 14]} />
+                  <meshStandardMaterial color={HAIR_SHADE} roughness={0.42} metalness={0.07} />
                 </mesh>
-                <mesh position={[0.165, -0.17, -0.05]} rotation={[0.06, 0, 0.08]} castShadow>
-                  <capsuleGeometry args={[0.058, 0.3, 10, 14]} />
-                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.46} metalness={0.06} />
+                <mesh position={[0.165, -0.16, -0.03]} rotation={[0.08, 0, 0.09]} castShadow>
+                  <capsuleGeometry args={[0.054, 0.27, 10, 14]} />
+                  <meshStandardMaterial color={HAIR_COLOR} roughness={0.4} metalness={0.08} />
                 </mesh>
               </group>
             </group>

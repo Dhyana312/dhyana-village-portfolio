@@ -62,18 +62,30 @@ function computeBridgeTransform() {
 export const BRIDGE_INFO = computeBridgeTransform();
 
 /**
+ * Returns exact bridge arch height at longitudinal offset dz along the bridge (-halfSpan..+halfSpan).
+ * Shared by the 3D bridge mesh and trail elevation so wheels & feet touch the arched planks cleanly.
+ */
+export const BRIDGE_HALF_SPAN = 4.05;
+export const BRIDGE_ARCH_PEAK = 0.88;
+
+export function getBridgeArchY(distAlongBridge: number): number {
+  const clamped = Math.abs(distAlongBridge);
+  if (clamped >= BRIDGE_HALF_SPAN) return 0;
+  const norm = clamped / BRIDGE_HALF_SPAN;
+  return (Math.cos(norm * Math.PI) * 0.5 + 0.5) * BRIDGE_ARCH_PEAK;
+}
+
+/**
  * Returns trail position with smooth vertical elevation over the arched wooden bridge
- * so Dhyana walks cleanly ON TOP of the bridge planks without clipping.
+ * so Dhyana and the vintage roadster ride cleanly ON TOP of the curved bridge planks.
  */
 export function getTrailPointWithBridge(t: number): THREE.Vector3 {
   const pt = TRAIL_CURVE.getPointAt(t);
-  const distToBridge = Math.hypot(pt.x - BRIDGE_INFO.pos.x, pt.z - BRIDGE_INFO.pos.z);
-  const bridgeHalfSpan = 3.85;
-  if (distToBridge < bridgeHalfSpan) {
-    // Smooth cosine arch peaking at 0.56 over the bridge deck
-    const norm = distToBridge / bridgeHalfSpan;
-    const lift = (Math.cos(norm * Math.PI) * 0.5 + 0.5) * 0.56;
-    pt.y = lift;
+  const dx = pt.x - BRIDGE_INFO.pos.x;
+  const dz = pt.z - BRIDGE_INFO.pos.z;
+  const distToBridge = Math.hypot(dx, dz);
+  if (distToBridge < BRIDGE_HALF_SPAN) {
+    pt.y = getBridgeArchY(distToBridge);
   }
   return pt;
 }

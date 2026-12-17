@@ -43,17 +43,20 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
   const flowerHeadsRef = useRef<THREE.InstancedMesh>(null);
   const grassRef = useRef<THREE.InstancedMesh>(null);
   const bushRef = useRef<THREE.InstancedMesh>(null);
-  const treeTrunksRef = useRef<THREE.InstancedMesh>(null);
-  const treeCanopiesRef = useRef<THREE.InstancedMesh>(null);
+  const oakTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const oakBranchesRef = useRef<THREE.InstancedMesh>(null);
+  const oakCanopyRef = useRef<THREE.InstancedMesh>(null);
+  const pineTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const pineTiersRef = useRef<THREE.InstancedMesh>(null);
   const petalsRef = useRef<THREE.InstancedMesh>(null);
 
-  const { flowers, grassSpots, bushes, trees, petals } = useMemo(() => {
+  const { flowers, grassSpots, bushes, oaks, pines, petals } = useMemo(() => {
     const fl: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
     const gr: { x: number; y: number; z: number; scale: number; rot: number }[] = [];
     const bs: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
-    const tr: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+    const oakList: { x: number; y: number; z: number; scale: number; rotY: number; paletteIdx: number }[] = [];
+    const pineList: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
 
-    // Deterministic pseudo-random helper
     const rand = (seed: number) => {
       const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
       return s - Math.floor(s);
@@ -78,7 +81,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
     }
 
-    // Place 320 grass blades throughout the valley & hills
+    // Place 320 grass tufts throughout the valley & hills
     attempts = 0;
     while (gr.length < 320 && attempts < 2400) {
       attempts++;
@@ -96,7 +99,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
     }
 
     // Place 95 lush leafy bushes framing the valley and behind buildings
-    const bushGreens = ['#21833C', '#299546', '#1B6E31'];
+    const bushGreens = ['#2B8C3F', '#399F49', '#207234'];
     attempts = 0;
     while (bs.length < 95 && attempts < 1800) {
       attempts++;
@@ -113,10 +116,11 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
     }
 
-    // Place 165 stylized trees along both valley edges, rolling hills, AND the far horizon behind z = -88
-    const treeGreens = ['#21833C', '#299546', '#36A852', '#1B6E31'];
+    // Place 120 realistic branching oak trees + 48 tall storybook cypress/pine trees (168 total)
+    const pineGreens = ['#206D35', '#297E3D', '#328E45'];
     attempts = 0;
-    while (tr.length < 165 && attempts < 3600) {
+    let totalPlaced = 0;
+    while (totalPlaced < 168 && attempts < 3600) {
       attempts++;
       const isHorizonBackdrop = attempts % 5 === 0;
       const side = attempts % 2 === 0 ? 1 : -1;
@@ -126,16 +130,30 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       const z = isHorizonBackdrop
         ? -88 - rand(attempts * 10.1) * 34
         : 48 - rand(attempts * 10.7) * 165;
-      if (distanceToTrail(x, z) < 5.4) continue;
+      if (distanceToTrail(x, z) < 5.5) continue;
       if (!isClearOfBuildings(x, z, 6.8)) continue;
       const y = getTerrainHeight(x, z);
-      tr.push({
-        x,
-        y,
-        z,
-        scale: 0.9 + rand(attempts * 11.4) * 0.8,
-        color: new THREE.Color(treeGreens[attempts % treeGreens.length]),
-      });
+      const scale = 0.88 + rand(attempts * 11.4) * 0.72;
+      totalPlaced++;
+
+      if (totalPlaced % 4 === 0) {
+        pineList.push({
+          x,
+          y,
+          z,
+          scale,
+          color: new THREE.Color(pineGreens[totalPlaced % pineGreens.length]),
+        });
+      } else {
+        oakList.push({
+          x,
+          y,
+          z,
+          scale,
+          rotY: rand(attempts * 19.3) * Math.PI * 2,
+          paletteIdx: totalPlaced % 3,
+        });
+      }
     }
 
     // 32 gently floating petals across the full village
@@ -148,7 +166,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       color: new THREE.Color(i % 3 === 0 ? '#F4C542' : i % 2 === 0 ? '#E96B9A' : '#FFF2D5'),
     }));
 
-    return { flowers: fl, grassSpots: gr, bushes: bs, trees: tr, petals: pt };
+    return { flowers: fl, grassSpots: gr, bushes: bs, oaks: oakList, pines: pineList, petals: pt };
   }, []);
 
   useEffect(() => {
@@ -200,24 +218,99 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       bushRef.current.computeBoundingSphere();
     }
 
-    if (treeTrunksRef.current && treeCanopiesRef.current) {
-      trees.forEach((t, i) => {
-        dummy.position.set(t.x, t.y + 1.0 * t.scale, t.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(t.scale);
-        dummy.updateMatrix();
-        treeTrunksRef.current!.setMatrixAt(i, dummy.matrix);
+    // Oak Trees: tapered root-flared trunk + 3 spreading limbs + 5 layered foliage clusters (Photo 5)
+    if (oakTrunksRef.current && oakBranchesRef.current && oakCanopyRef.current) {
+      const canopyShades = [
+        ['#2D7C35', '#3B9741', '#4FB34D', '#62C758', '#3F9E43'],
+        ['#267030', '#348E3C', '#47AA49', '#5AC053', '#36933E'],
+        ['#318137', '#429C45', '#57B851', '#6ACA5E', '#48A549'],
+      ];
+      const puffOffsets: [number, number, number, number][] = [
+        [0, 3.65, 0, 1.38],
+        [-0.95, 3.05, 0.45, 1.12],
+        [0.95, 3.08, -0.35, 1.14],
+        [0.18, 3.12, 0.92, 1.08],
+        [-0.22, 3.15, -0.9, 1.06],
+      ];
 
-        dummy.position.set(t.x, t.y + 2.8 * t.scale, t.z);
+      oaks.forEach((oak, i) => {
+        // Trunk
+        dummy.position.set(oak.x, oak.y + 1.25 * oak.scale, oak.z);
+        dummy.rotation.set(0, oak.rotY, 0);
+        dummy.scale.setScalar(oak.scale);
         dummy.updateMatrix();
-        treeCanopiesRef.current!.setMatrixAt(i, dummy.matrix);
-        treeCanopiesRef.current!.setColorAt(i, t.color);
+        oakTrunksRef.current!.setMatrixAt(i, dummy.matrix);
+
+        // 3 spreading branches angling out from y = 2.05
+        for (let bi = 0; bi < 3; bi++) {
+          const ang = oak.rotY + bi * ((Math.PI * 2) / 3);
+          const bx = oak.x + Math.cos(ang) * 0.48 * oak.scale;
+          const bz = oak.z + Math.sin(ang) * 0.48 * oak.scale;
+          dummy.position.set(bx, oak.y + 2.38 * oak.scale, bz);
+          dummy.rotation.set(Math.sin(ang) * 0.62, ang, -Math.cos(ang) * 0.62);
+          dummy.scale.set(oak.scale, oak.scale, oak.scale);
+          dummy.updateMatrix();
+          oakBranchesRef.current!.setMatrixAt(i * 3 + bi, dummy.matrix);
+        }
+
+        // 5 overlapping rich foliage clouds
+        const palette = canopyShades[oak.paletteIdx];
+        puffOffsets.forEach(([ox, oy, oz, rScale], pi) => {
+          const cos = Math.cos(oak.rotY);
+          const sin = Math.sin(oak.rotY);
+          const wx = oak.x + (ox * cos - oz * sin) * oak.scale;
+          const wz = oak.z + (ox * sin + oz * cos) * oak.scale;
+          dummy.position.set(wx, oak.y + oy * oak.scale, wz);
+          dummy.rotation.set(0, oak.rotY + pi * 0.5, 0);
+          dummy.scale.set(
+            oak.scale * rScale * 1.08,
+            oak.scale * rScale * 0.88,
+            oak.scale * rScale * 1.08
+          );
+          dummy.updateMatrix();
+          const idx = i * 5 + pi;
+          oakCanopyRef.current!.setMatrixAt(idx, dummy.matrix);
+          oakCanopyRef.current!.setColorAt(idx, new THREE.Color(palette[pi]));
+        });
       });
-      treeTrunksRef.current.instanceMatrix.needsUpdate = true;
-      treeCanopiesRef.current.instanceMatrix.needsUpdate = true;
-      if (treeCanopiesRef.current.instanceColor) treeCanopiesRef.current.instanceColor.needsUpdate = true;
-      treeTrunksRef.current.computeBoundingSphere();
-      treeCanopiesRef.current.computeBoundingSphere();
+
+      oakTrunksRef.current.instanceMatrix.needsUpdate = true;
+      oakBranchesRef.current.instanceMatrix.needsUpdate = true;
+      oakCanopyRef.current.instanceMatrix.needsUpdate = true;
+      if (oakCanopyRef.current.instanceColor) oakCanopyRef.current.instanceColor.needsUpdate = true;
+      oakTrunksRef.current.computeBoundingSphere();
+      oakBranchesRef.current.computeBoundingSphere();
+      oakCanopyRef.current.computeBoundingSphere();
+    }
+
+    // Cypress / Pine Trees: trunk + 3 stacked tapered tiers (Photo 4)
+    if (pineTrunksRef.current && pineTiersRef.current) {
+      pines.forEach((pine, i) => {
+        dummy.position.set(pine.x, pine.y + 0.9 * pine.scale, pine.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(pine.scale);
+        dummy.updateMatrix();
+        pineTrunksRef.current!.setMatrixAt(i, dummy.matrix);
+
+        [
+          { y: 1.9, r: 1.05, shade: 0.92 },
+          { y: 2.85, r: 0.82, shade: 1.0 },
+          { y: 3.7, r: 0.56, shade: 1.1 },
+        ].forEach((tier, ti) => {
+          dummy.position.set(pine.x, pine.y + tier.y * pine.scale, pine.z);
+          dummy.rotation.set(0, ti * 0.6, 0);
+          dummy.scale.set(pine.scale * tier.r, pine.scale * 1.15, pine.scale * tier.r);
+          dummy.updateMatrix();
+          const idx = i * 3 + ti;
+          pineTiersRef.current!.setMatrixAt(idx, dummy.matrix);
+          pineTiersRef.current!.setColorAt(idx, pine.color.clone().multiplyScalar(tier.shade));
+        });
+      });
+      pineTrunksRef.current.instanceMatrix.needsUpdate = true;
+      pineTiersRef.current.instanceMatrix.needsUpdate = true;
+      if (pineTiersRef.current.instanceColor) pineTiersRef.current.instanceColor.needsUpdate = true;
+      pineTrunksRef.current.computeBoundingSphere();
+      pineTiersRef.current.computeBoundingSphere();
     }
 
     if (petalsRef.current) {
@@ -226,7 +319,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
       if (petalsRef.current.instanceColor) petalsRef.current.instanceColor.needsUpdate = true;
     }
-  }, [flowers, grassSpots, bushes, trees, petals]);
+  }, [flowers, grassSpots, bushes, oaks, pines, petals]);
 
   const petalDummy = useMemo(() => new THREE.Object3D(), []);
   useFrame(({ clock }) => {
@@ -249,8 +342,11 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       petalsRef.current.instanceMatrix.needsUpdate = true;
     }
 
-    if (treeCanopiesRef.current) {
-      treeCanopiesRef.current.rotation.z = Math.sin(t * 1.1 * windRatio) * 0.004 * windRatio;
+    if (oakCanopyRef.current) {
+      oakCanopyRef.current.rotation.z = Math.sin(t * 1.1 * windRatio) * 0.004 * windRatio;
+    }
+    if (pineTiersRef.current) {
+      pineTiersRef.current.rotation.z = Math.cos(t * 1.0 * windRatio) * 0.003 * windRatio;
     }
     if (flowerHeadsRef.current) {
       flowerHeadsRef.current.position.x = Math.sin(t * 1.8 * windRatio) * 0.03 * windRatio;
@@ -266,30 +362,44 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       </instancedMesh>
       {/* Colourful Flower Blossoms */}
       <instancedMesh ref={flowerHeadsRef} args={[undefined, undefined, flowers.length]} castShadow frustumCulled={false}>
-        <dodecahedronGeometry args={[0.21, 0]} />
-        <meshStandardMaterial roughness={0.65} />
+        <dodecahedronGeometry args={[0.21, 1]} />
+        <meshStandardMaterial roughness={0.62} />
       </instancedMesh>
 
       {/* Grass Tufts */}
       <instancedMesh ref={grassRef} args={[undefined, undefined, grassSpots.length]} frustumCulled={false}>
-        <coneGeometry args={[0.16, 0.42, 4]} />
-        <meshStandardMaterial color="#21833C" />
+        <coneGeometry args={[0.16, 0.42, 5]} />
+        <meshStandardMaterial color="#2A8A3E" />
       </instancedMesh>
 
-      {/* Lush Bushes */}
+      {/* Lush Leafy Bushes */}
       <instancedMesh ref={bushRef} args={[undefined, undefined, bushes.length]} castShadow receiveShadow frustumCulled={false}>
-        <dodecahedronGeometry args={[0.68, 1]} />
-        <meshStandardMaterial roughness={0.88} flatShading />
+        <sphereGeometry args={[0.68, 12, 10]} />
+        <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
 
-      {/* Trees */}
-      <instancedMesh ref={treeTrunksRef} args={[undefined, undefined, trees.length]} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.26, 0.36, 2.0, 7]} />
-        <meshStandardMaterial color="#8B542F" roughness={0.9} />
+      {/* Branching Oak Trees (Flared Trunk + Limbs + Layered Lush Canopy) */}
+      <instancedMesh ref={oakTrunksRef} args={[undefined, undefined, oaks.length]} castShadow receiveShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.22, 0.44, 2.5, 9]} />
+        <meshStandardMaterial color="#7D4C27" roughness={0.9} />
       </instancedMesh>
-      <instancedMesh ref={treeCanopiesRef} args={[undefined, undefined, trees.length]} castShadow receiveShadow frustumCulled={false}>
-        <dodecahedronGeometry args={[1.65, 1]} />
-        <meshStandardMaterial roughness={0.85} flatShading />
+      <instancedMesh ref={oakBranchesRef} args={[undefined, undefined, oaks.length * 3]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.09, 0.16, 1.35, 7]} />
+        <meshStandardMaterial color="#7A4925" roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={oakCanopyRef} args={[undefined, undefined, oaks.length * 5]} castShadow receiveShadow frustumCulled={false}>
+        <sphereGeometry args={[1.0, 14, 12]} />
+        <meshStandardMaterial roughness={0.82} />
+      </instancedMesh>
+
+      {/* Tall Storybook Cypress / Pine Trees */}
+      <instancedMesh ref={pineTrunksRef} args={[undefined, undefined, pines.length]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.18, 0.3, 1.8, 8]} />
+        <meshStandardMaterial color="#6D3F20" roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh ref={pineTiersRef} args={[undefined, undefined, pines.length * 3]} castShadow receiveShadow frustumCulled={false}>
+        <coneGeometry args={[1.1, 1.5, 10]} />
+        <meshStandardMaterial roughness={0.82} />
       </instancedMesh>
 
       {/* Floating Petals */}

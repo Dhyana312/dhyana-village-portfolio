@@ -1,0 +1,297 @@
+import { useRef } from 'react';
+import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+
+interface VintageCar3DProps {
+  wheelSpinSpeed: number;
+  steerAngle?: number;
+  headlightsOn?: boolean;
+  onClick?: () => void;
+}
+
+const CAR_RED = '#E61E14';
+const CAR_RED_DARK = '#B8130B';
+const CHROME = '#E4E7EC';
+const TIRE_BLACK = '#1A1A1D';
+const SEAT_DARK = '#241B18';
+
+function SpokedWheel({
+  position,
+  spinRef,
+  steerAngle = 0,
+}: {
+  position: [number, number, number];
+  spinRef: React.RefObject<THREE.Group | null>;
+  steerAngle?: number;
+}) {
+  return (
+    <group position={position} rotation={[0, steerAngle, 0]}>
+      <group ref={spinRef}>
+        {/* Tire torus */}
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
+          <torusGeometry args={[0.31, 0.11, 12, 24]} />
+          <meshStandardMaterial color={TIRE_BLACK} roughness={0.82} />
+        </mesh>
+        {/* Outer chrome rim */}
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.23, 0.23, 0.15, 20]} />
+          <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.22} />
+        </mesh>
+        {/* Dark inner dish */}
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.19, 0.19, 0.165, 18]} />
+          <meshStandardMaterial color="#1E2024" roughness={0.65} />
+        </mesh>
+        {/* Cross wire spokes */}
+        {[0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4].map((ang, i) => (
+          <mesh key={i} rotation={[ang, 0, 0]}>
+            <boxGeometry args={[0.18, 0.36, 0.024]} />
+            <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+          </mesh>
+        ))}
+        {/* Center knock-off hubcap */}
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.06, 0.06, 0.22, 12]} />
+          <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.18} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 3D Red Open-Top Vintage Roadster modeled after the user's reference car:
+ * sculpted red fenders, chrome bumpers, tilted windshield, wire-spoked wheels,
+ * glowing round headlights, cockpit seat, and steering wheel.
+ */
+export function VintageCar3D({
+  wheelSpinSpeed,
+  steerAngle = 0,
+  headlightsOn = false,
+  onClick,
+}: VintageCar3DProps) {
+  const flWheelRef = useRef<THREE.Group>(null);
+  const frWheelRef = useRef<THREE.Group>(null);
+  const rlWheelRef = useRef<THREE.Group>(null);
+  const rrWheelRef = useRef<THREE.Group>(null);
+
+  useFrame((_, delta) => {
+    const spin = wheelSpinSpeed * Math.min(delta, 0.08);
+    if (Math.abs(spin) > 0.0001) {
+      if (flWheelRef.current) flWheelRef.current.rotation.x += spin;
+      if (frWheelRef.current) frWheelRef.current.rotation.x += spin;
+      if (rlWheelRef.current) rlWheelRef.current.rotation.x += spin;
+      if (rrWheelRef.current) rrWheelRef.current.rotation.x += spin;
+    }
+  });
+
+  return (
+    <group
+      onClick={(e) => {
+        if (onClick) {
+          e.stopPropagation();
+          onClick();
+        }
+      }}
+      onPointerOver={(e) => {
+        if (onClick) {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }
+      }}
+      onPointerOut={() => {
+        if (onClick) document.body.style.cursor = 'auto';
+      }}
+    >
+      {/* Underbody Shadow Disc */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
+        <circleGeometry args={[1.65, 24]} />
+        <meshBasicMaterial color="#183A20" transparent opacity={0.34} />
+      </mesh>
+
+      {/* Main Chassis Frame */}
+      <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.38, 0.36, 2.95]} />
+        <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+      </mesh>
+
+      {/* Lower Rocker Trim & Underbody */}
+      <mesh position={[0, 0.28, 0]} castShadow>
+        <boxGeometry args={[1.3, 0.16, 2.75]} />
+        <meshStandardMaterial color={CAR_RED_DARK} roughness={0.45} />
+      </mesh>
+
+      {/* Curved Sloped Front Hood (+Z is front) */}
+      <mesh position={[0, 0.65, 0.92]} rotation={[0.14, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.18, 0.34, 1.05]} />
+        <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.56, 1.42]} rotation={[0.45, 0, 0]} castShadow>
+        <boxGeometry args={[1.12, 0.3, 0.35]} />
+        <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.2} />
+      </mesh>
+
+      {/* Rounded Rear Trunk Deck (-Z is rear) */}
+      <mesh position={[0, 0.64, -1.04]} rotation={[-0.12, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.24, 0.34, 0.85]} />
+        <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.5, -1.42]} rotation={[-0.35, 0, 0]} castShadow>
+        <boxGeometry args={[1.18, 0.32, 0.34]} />
+        <meshStandardMaterial color={CAR_RED_DARK} roughness={0.35} />
+      </mesh>
+
+      {/* Side Doors & Open-Top Rim Rails */}
+      {[-0.64, 0.64].map((sx, idx) => (
+        <group key={idx} position={[sx, 0.64, -0.04]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.14, 0.32, 1.25]} />
+            <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+          </mesh>
+          {/* Chrome beltline molding */}
+          <mesh position={[sx > 0 ? 0.08 : -0.08, 0.05, 0]}>
+            <boxGeometry args={[0.03, 0.045, 1.18]} />
+            <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Rounded Wheel Arch Fenders */}
+      {[
+        [-0.72, 0.5, 0.96],
+        [0.72, 0.5, 0.96],
+        [-0.72, 0.5, -0.96],
+        [0.72, 0.5, -0.96],
+      ].map(([fx, fy, fz], i) => (
+        <mesh key={i} position={[fx, fy, fz]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.42, 0.42, 0.24, 16, 1, false, -Math.PI * 0.5, Math.PI]} />
+          <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+        </mesh>
+      ))}
+
+      {/* Interior Cockpit Floor & Roadster Seat */}
+      <mesh position={[0, 0.36, -0.08]}>
+        <boxGeometry args={[1.14, 0.14, 1.22]} />
+        <meshStandardMaterial color="#1F1917" roughness={0.9} />
+      </mesh>
+      {/* Bench Seat Cushion */}
+      <mesh position={[0, 0.48, -0.26]} castShadow>
+        <boxGeometry args={[1.08, 0.18, 0.56]} />
+        <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
+      </mesh>
+      {/* High-Back Roadster Seat Back & Headrest */}
+      <mesh position={[0, 0.78, -0.52]} rotation={[-0.18, 0, 0]} castShadow>
+        <boxGeometry args={[1.06, 0.54, 0.16]} />
+        <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 1.09, -0.59]} rotation={[-0.12, 0, 0]} castShadow>
+        <capsuleGeometry args={[0.13, 0.18, 6, 10]} />
+        <meshStandardMaterial color={SEAT_DARK} roughness={0.75} />
+      </mesh>
+
+      {/* Dashboard + Steering Column & Classic Wheel */}
+      <mesh position={[0, 0.73, 0.38]} castShadow>
+        <boxGeometry args={[1.12, 0.16, 0.22]} />
+        <meshStandardMaterial color="#2C221E" roughness={0.7} />
+      </mesh>
+      <group position={[0, 0.88, 0.24]} rotation={[0.58, 0, 0]}>
+        <mesh position={[0, -0.14, 0]}>
+          <cylinderGeometry args={[0.035, 0.04, 0.28, 8]} />
+          <meshStandardMaterial color="#2B2B2E" metalness={0.5} roughness={0.4} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.17, 0.024, 8, 20]} />
+          <meshStandardMaterial color="#3B2314" roughness={0.55} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.045, 0.045, 0.03, 10]} />
+          <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+        </mesh>
+      </group>
+
+      {/* Slanted Tinted Glass Windshield + Chrome Frame */}
+      <group position={[0, 1.04, 0.44]} rotation={[-0.45, 0, 0]}>
+        <mesh>
+          <boxGeometry args={[1.18, 0.46, 0.03]} />
+          <meshStandardMaterial
+            color="#A9E3F5"
+            transparent
+            opacity={0.42}
+            roughness={0.08}
+            metalness={0.2}
+          />
+        </mesh>
+        {/* Top & side chrome frame */}
+        <mesh position={[0, 0.24, 0]}>
+          <boxGeometry args={[1.24, 0.045, 0.05]} />
+          <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+        </mesh>
+        {[-0.6, 0.6].map((wx, wi) => (
+          <mesh key={wi} position={[wx, 0, 0]}>
+            <boxGeometry args={[0.045, 0.48, 0.05]} />
+            <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Chrome Front & Rear Rounded Bumpers */}
+      {[1.58, -1.58].map((bz, bi) => (
+        <mesh key={bi} position={[0, 0.34, bz]} castShadow>
+          <capsuleGeometry args={[0.075, 1.18, 6, 10]} />
+          <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+
+      {/* Classic Chrome Grille & Round Headlights */}
+      <mesh position={[0, 0.49, 1.56]}>
+        <boxGeometry args={[0.52, 0.2, 0.06]} />
+        <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.25} />
+      </mesh>
+      {[-0.48, 0.48].map((hx, hi) => (
+        <group key={hi} position={[hx, 0.63, 1.46]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.14, 0.14, 0.1, 14]} />
+            <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0.055, 0]}>
+            <cylinderGeometry args={[0.115, 0.115, 0.02, 14]} />
+            <meshStandardMaterial
+              color="#FFF9DC"
+              emissive="#FFD56B"
+              emissiveIntensity={headlightsOn ? 1.85 : 0.45}
+            />
+          </mesh>
+          {headlightsOn && hi === 0 && (
+            <pointLight color="#FFE6A3" intensity={2.6} distance={16} decay={1.6} position={[0.48, 0.8, 0]} />
+          )}
+        </group>
+      ))}
+
+      {/* Side Amber Marker Lights + Rear Taillights */}
+      {[-0.72, 0.72].map((sx, si) => (
+        <mesh key={`marker-${si}`} position={[sx, 0.42, 1.24]}>
+          <boxGeometry args={[0.05, 0.06, 0.14]} />
+          <meshStandardMaterial color="#F4A524" emissive="#F4A524" emissiveIntensity={0.4} />
+        </mesh>
+      ))}
+      {[-0.46, 0.46].map((tx, ti) => (
+        <mesh key={`tail-${ti}`} position={[tx, 0.54, -1.52]}>
+          <sphereGeometry args={[0.075, 8, 8]} />
+          <meshStandardMaterial color="#FF2A1F" emissive="#E61914" emissiveIntensity={0.8} />
+        </mesh>
+      ))}
+
+      {/* Classic Retro Chrome Fuel Cap */}
+      <mesh position={[-0.58, 0.74, -1.04]}>
+        <cylinderGeometry args={[0.07, 0.07, 0.04, 12]} />
+        <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+      </mesh>
+
+      {/* Four Spoked Wheels */}
+      <SpokedWheel position={[0.74, 0.42, 0.96]} spinRef={flWheelRef} steerAngle={steerAngle} />
+      <SpokedWheel position={[-0.74, 0.42, 0.96]} spinRef={frWheelRef} steerAngle={steerAngle} />
+      <SpokedWheel position={[0.74, 0.42, -0.96]} spinRef={rlWheelRef} />
+      <SpokedWheel position={[-0.74, 0.42, -0.96]} spinRef={rrWheelRef} />
+    </group>
+  );
+}

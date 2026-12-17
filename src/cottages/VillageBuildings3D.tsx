@@ -29,6 +29,90 @@ interface BuildingShellProps {
   children?: React.ReactNode;
 }
 
+function PottedCypress({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.16, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.19, 0.32, 10]} />
+        <meshStandardMaterial color="#8A857C" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.45, 0]} castShadow>
+        <sphereGeometry args={[0.3, 10, 8]} />
+        <meshStandardMaterial color="#2D7E38" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.72, 0]} castShadow>
+        <sphereGeometry args={[0.23, 10, 8]} />
+        <meshStandardMaterial color="#3FA149" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.94, 0]} castShadow>
+        <sphereGeometry args={[0.14, 8, 8]} />
+        <meshStandardMaterial color="#58BD57" roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+function MullionWindow({
+  position,
+  size = [0.74, 0.84],
+  windowGlow,
+}: {
+  position: [number, number, number];
+  size?: [number, number];
+  windowGlow: number;
+}) {
+  const [w, h] = size;
+  return (
+    <group position={position}>
+      {/* Outer timber casing */}
+      <mesh castShadow>
+        <boxGeometry args={[w + 0.14, h + 0.14, 0.12]} />
+        <meshStandardMaterial color="#7C4E2B" roughness={0.82} />
+      </mesh>
+      {/* Glowing pane glass */}
+      <mesh position={[0, 0, 0.03]}>
+        <boxGeometry args={[w, h, 0.08]} />
+        <meshStandardMaterial
+          color="#F7C95B"
+          emissive="#FFB732"
+          emissiveIntensity={Math.max(0.22, windowGlow)}
+          roughness={0.25}
+        />
+      </mesh>
+      {/* Window mullions (cross grid) */}
+      <mesh position={[0, 0, 0.08]}>
+        <boxGeometry args={[0.06, h, 0.04]} />
+        <meshStandardMaterial color="#5D371B" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0, 0.08]}>
+        <boxGeometry args={[w, 0.06, 0.04]} />
+        <meshStandardMaterial color="#5D371B" roughness={0.85} />
+      </mesh>
+      {/* Sill */}
+      <mesh position={[0, -h / 2 - 0.06, 0.08]} castShadow>
+        <boxGeometry args={[w + 0.22, 0.09, 0.2]} />
+        <meshStandardMaterial color="#8E5B34" roughness={0.82} />
+      </mesh>
+    </group>
+  );
+}
+
+const PLINTH_BOULDERS: { pos: [number, number, number]; scale: [number, number, number]; color: string }[] = [
+  { pos: [-2.4, 0.26, 2.25], scale: [0.68, 0.48, 0.56], color: '#9D978C' },
+  { pos: [-1.45, 0.28, 2.3], scale: [0.64, 0.5, 0.54], color: '#878177' },
+  { pos: [-0.55, 0.25, 2.32], scale: [0.58, 0.46, 0.52], color: '#B0A99D' },
+  { pos: [2.15, 0.27, 2.25], scale: [0.66, 0.49, 0.56], color: '#9A9388' },
+  { pos: [2.65, 0.28, 1.35], scale: [0.58, 0.5, 0.68], color: '#8C857A' },
+  { pos: [2.65, 0.26, 0.2], scale: [0.56, 0.48, 0.72], color: '#ABA497' },
+  { pos: [2.62, 0.28, -1.0], scale: [0.58, 0.5, 0.7], color: '#857E74' },
+  { pos: [2.4, 0.26, -2.05], scale: [0.66, 0.48, 0.58], color: '#9F988C' },
+  { pos: [-2.65, 0.28, 1.35], scale: [0.58, 0.5, 0.68], color: '#A59F93' },
+  { pos: [-2.65, 0.26, 0.2], scale: [0.56, 0.48, 0.72], color: '#878177' },
+  { pos: [-2.62, 0.28, -1.0], scale: [0.58, 0.5, 0.7], color: '#9C968B' },
+  { pos: [-2.4, 0.26, -2.05], scale: [0.66, 0.48, 0.58], color: '#8D877C' },
+  { pos: [0, 0.28, -2.15], scale: [1.6, 0.5, 0.58], color: '#989186' },
+];
+
 function BuildingShell({
   location,
   position,
@@ -43,6 +127,7 @@ function BuildingShell({
 }: BuildingShellProps) {
   const [hovered, setHovered] = useState(false);
   const bannerGlow = Math.min(0.92, Math.max(0.12, lanternGlow * 0.62));
+  const roofPitch = 0.62;
 
   return (
     <group
@@ -74,81 +159,201 @@ function BuildingShell({
         </mesh>
       )}
 
-      {/* Stone Foundation & Porch */}
-      <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
-        <boxGeometry args={[5.4, 0.5, 4.6]} />
-        <meshStandardMaterial color="#B5AC9D" roughness={0.9} />
+      {/* Terraced Stone-Boulder Plinth & Grassy Top Base (matching Photo 1) */}
+      <mesh position={[0, 0.26, 0]} castShadow receiveShadow>
+        <boxGeometry args={[5.15, 0.52, 4.35]} />
+        <meshStandardMaterial color="#8F887D" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 0.14, 2.75]} castShadow receiveShadow>
-        <boxGeometry args={[2.6, 0.28, 1.3]} />
-        <meshStandardMaterial color="#D8D0C2" roughness={0.85} />
+      <mesh position={[0, 0.53, 0]} receiveShadow>
+        <boxGeometry args={[5.22, 0.08, 4.42]} />
+        <meshStandardMaterial color="#4A9E47" roughness={0.88} />
       </mesh>
-
-      {/* Main Cottage Walls */}
-      <mesh position={[0, 1.95, 0]} castShadow receiveShadow>
-        <boxGeometry args={[4.8, 3.0, 4.0]} />
-        <meshStandardMaterial color={location.wallColor} roughness={0.82} />
-      </mesh>
-
-      {/* Timber Corner Pillars */}
-      {[
-        [-2.38, 1.98],
-        [2.38, 1.98],
-        [-2.38, -1.98],
-        [2.38, -1.98],
-      ].map(([cx, cz], i) => (
-        <mesh key={i} position={[cx, 1.95, cz]} castShadow>
-          <boxGeometry args={[0.26, 3.05, 0.26]} />
-          <meshStandardMaterial color="#8B542F" roughness={0.85} />
+      {PLINTH_BOULDERS.map((b, bi) => (
+        <mesh key={bi} position={b.pos} scale={b.scale} castShadow receiveShadow>
+          <dodecahedronGeometry args={[0.72, 1]} />
+          <meshStandardMaterial color={b.color} roughness={0.9} />
         </mesh>
       ))}
 
-      {/* Pitched 3D Roof */}
-      <mesh position={[0, 4.45, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-        <coneGeometry args={[3.9, 2.35, 4]} />
-        <meshStandardMaterial color={location.roofColor} roughness={0.7} />
+      {/* Stepped Flat Stone Stairs Leading Up to the Cottage Door */}
+      {[0, 1, 2, 3].map((stepIdx) => (
+        <mesh
+          key={`step-${stepIdx}`}
+          position={[0.82, 0.1 + stepIdx * 0.13, 3.12 - stepIdx * 0.34]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[1.35, 0.13, 0.42]} />
+          <meshStandardMaterial color={stepIdx % 2 === 0 ? '#DDD6C8' : '#CFC7B8'} roughness={0.85} />
+        </mesh>
+      ))}
+
+      {/* Main Cream Plaster Cottage Walls */}
+      <mesh position={[0, 1.88, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.4, 2.65, 3.6]} />
+        <meshStandardMaterial color={location.wallColor} roughness={0.84} />
       </mesh>
 
-      {/* Arched Wooden Door */}
-      <mesh position={[0, 1.32, 2.02]} castShadow>
-        <boxGeometry args={[1.15, 2.0, 0.14]} />
+      {/* Triangular Front & Back Gable Attic Walls */}
+      {[-1.78, 1.78].map((gz, gi) => (
+        <mesh
+          key={`gable-${gi}`}
+          position={[0, 4.02, gz]}
+          rotation={[Math.PI / 2, Math.PI / 4, 0]}
+          scale={[1.04, 0.05, 0.65]}
+          castShadow
+        >
+          <cylinderGeometry args={[2.95, 2.95, 1.5, 4]} />
+          <meshStandardMaterial color={location.wallColor} roughness={0.84} />
+        </mesh>
+      ))}
+
+      {/* Dark Oak Half-Timber Framing Posts & Crossbeams */}
+      {[
+        [-2.2, 1.9, 1.8],
+        [2.2, 1.9, 1.8],
+        [-2.2, 1.9, -1.8],
+        [2.2, 1.9, -1.8],
+        [-0.08, 1.9, 1.81],
+      ].map(([tx, ty, tz], ti) => (
+        <mesh key={`timber-post-${ti}`} position={[tx, ty, tz]} castShadow>
+          <boxGeometry args={[0.2, 2.68, 0.2]} />
+          <meshStandardMaterial color="#6D4122" roughness={0.86} />
+        </mesh>
+      ))}
+      {/* Horizontal half-timber belly band */}
+      <mesh position={[0, 3.16, 0]} castShadow>
+        <boxGeometry args={[4.54, 0.2, 3.74]} />
+        <meshStandardMaterial color="#6D4122" roughness={0.86} />
+      </mesh>
+
+      {/* Steep Pitched Gable Roof with Shingle Strips + Prominent Timber Ridge Log */}
+      {[-1, 1].map((side) => (
+        <group
+          key={`roof-slope-${side}`}
+          position={[side * 1.32, 4.22, 0]}
+          rotation={[0, 0, -side * roofPitch]}
+        >
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[3.15, 0.2, 4.45]} />
+            <meshStandardMaterial color={location.roofColor} roughness={0.72} />
+          </mesh>
+          {/* Decorative wooden roof shingle tier ridges */}
+          {[-0.95, -0.35, 0.25, 0.85].map((sx, si) => (
+            <mesh key={si} position={[side * sx, 0.11, 0]} castShadow>
+              <boxGeometry args={[0.45, 0.06, 4.42]} />
+              <meshStandardMaterial color={si % 2 === 0 ? location.roofColor : '#B57F47'} roughness={0.78} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* Heavy Ridge Beam & Front Circular Timber Medallion (Photo 1) */}
+      <mesh position={[0, 5.18, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.16, 0.16, 4.6, 12]} />
         <meshStandardMaterial color="#8B542F" roughness={0.82} />
       </mesh>
-      <mesh position={[0.35, 1.3, 2.11]}>
-        <sphereGeometry args={[0.08, 8, 8]} />
-        <meshStandardMaterial color="#F4C542" metalness={0.3} roughness={0.3} />
+      <mesh position={[0, 5.18, 2.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.24, 0.12, 14]} />
+        <meshStandardMaterial color="#A86B3D" roughness={0.8} />
       </mesh>
 
-      {/* Glowing Cozy Windows + Flower Boxes */}
-      {[-1.5, 1.5].map((wx, wi) => (
-        <group key={wi} position={[wx, 2.05, 2.02]}>
+      {/* Cozy Side Dormer Window on Left Roof Slope (matching Photo 1) */}
+      <group position={[-1.25, 4.18, 1.35]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.92, 0.9, 1.05]} />
+          <meshStandardMaterial color="#7B4C29" roughness={0.84} />
+        </mesh>
+        <mesh position={[0, 0.56, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+          <coneGeometry args={[0.8, 0.52, 4]} />
+          <meshStandardMaterial color={location.roofColor} roughness={0.74} />
+        </mesh>
+        <MullionWindow position={[0, 0, 0.54]} size={[0.56, 0.62]} windowGlow={windowGlow} />
+      </group>
+
+      {/* Stone Chimney Stack (Photo 1) */}
+      <group position={[-1.35, 5.05, -0.75]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.72, 1.35, 0.72]} />
+          <meshStandardMaterial color="#9E978B" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.72, 0]} castShadow>
+          <boxGeometry args={[0.86, 0.18, 0.86]} />
+          <meshStandardMaterial color="#C8C1B4" roughness={0.86} />
+        </mesh>
+        <mesh position={[0, 0.92, 0]} castShadow>
+          <boxGeometry args={[0.58, 0.32, 0.58]} />
+          <meshStandardMaterial color="#EFECE4" roughness={0.85} />
+        </mesh>
+      </group>
+
+      {/* Paneled Wooden Door with Canopy Porch Roof (Right side of facade) */}
+      <group position={[0.9, 1.46, 1.84]}>
+        <mesh castShadow>
+          <boxGeometry args={[1.02, 1.82, 0.16]} />
+          <meshStandardMaterial color="#6D3F20" roughness={0.82} />
+        </mesh>
+        <mesh position={[0, 0, 0.04]}>
+          <boxGeometry args={[0.86, 1.66, 0.12]} />
+          <meshStandardMaterial color="#8A522B" roughness={0.8} />
+        </mesh>
+        {/* Brass door ring */}
+        <mesh position={[0.26, -0.04, 0.13]}>
+          <torusGeometry args={[0.06, 0.018, 6, 12]} />
+          <meshStandardMaterial color="#E6BA4D" metalness={0.65} roughness={0.3} />
+        </mesh>
+        {/* Cozy Wooden Porch Canopy Over Door */}
+        <mesh position={[0, 1.08, 0.32]} rotation={[0.35, 0, 0]} castShadow>
+          <boxGeometry args={[1.38, 0.12, 0.82]} />
+          <meshStandardMaterial color={location.roofColor} roughness={0.72} />
+        </mesh>
+      </group>
+
+      {/* Multi-Pane Cozy Cottage Windows + Upper Attic Window */}
+      <MullionWindow position={[-1.08, 1.56, 1.84]} size={[0.72, 0.84]} windowGlow={windowGlow} />
+      <MullionWindow position={[-0.08, 3.74, 1.84]} size={[0.66, 0.68]} windowGlow={windowGlow} />
+
+      {/* Left Front Rustic Wooden Porch Fence & Potted Cypress Shrubs (Photo 1) */}
+      <group position={[-1.25, 0.92, 2.2]}>
+        <mesh position={[0, 0.18, 0]} castShadow>
+          <boxGeometry args={[1.55, 0.1, 0.08]} />
+          <meshStandardMaterial color="#8B542F" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, -0.08, 0]} castShadow>
+          <boxGeometry args={[1.55, 0.1, 0.08]} />
+          <meshStandardMaterial color="#8B542F" roughness={0.85} />
+        </mesh>
+        {[-0.68, 0, 0.68].map((fx, fi) => (
+          <mesh key={fi} position={[fx, 0.04, 0]} castShadow>
+            <boxGeometry args={[0.12, 0.58, 0.12]} />
+            <meshStandardMaterial color="#6D3F20" roughness={0.85} />
+          </mesh>
+        ))}
+      </group>
+      <PottedCypress position={[-2.18, 0.56, 2.02]} />
+      <PottedCypress position={[2.06, 0.56, 2.02]} />
+
+      {/* Hanging Porch Lanterns with Warm Glow */}
+      {[-1.95, 1.82].map((lx, li) => (
+        <group key={`porch-lantern-${li}`} position={[lx, 2.38, 1.98]}>
+          <mesh position={[0, 0.15, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, 0.25, 6]} />
+            <meshStandardMaterial color="#3A312C" />
+          </mesh>
           <mesh>
-            <boxGeometry args={[0.92, 0.92, 0.12]} />
-            <meshStandardMaterial color="#493323" />
-          </mesh>
-          <mesh position={[0, 0, 0.03]}>
-            <boxGeometry args={[0.72, 0.72, 0.1]} />
-            <meshStandardMaterial color="#F4C542" emissive="#F4C542" emissiveIntensity={windowGlow} />
-          </mesh>
-          {/* Flower box */}
-          <mesh position={[0, -0.62, 0.16]} castShadow>
-            <boxGeometry args={[0.95, 0.24, 0.3]} />
-            <meshStandardMaterial color="#8B542F" />
-          </mesh>
-          <mesh position={[-0.22, -0.42, 0.18]}>
-            <sphereGeometry args={[0.14, 6, 6]} />
-            <meshStandardMaterial color="#E96B9A" />
-          </mesh>
-          <mesh position={[0.18, -0.42, 0.18]}>
-            <sphereGeometry args={[0.14, 6, 6]} />
-            <meshStandardMaterial color="#F4C542" />
+            <cylinderGeometry args={[0.1, 0.07, 0.2, 6]} />
+            <meshStandardMaterial
+              color="#FFF0A8"
+              emissive="#FFB838"
+              emissiveIntensity={Math.max(0.28, lanternGlow * 1.45)}
+            />
           </mesh>
         </group>
       ))}
 
-      {/* Readable Double-Sided 3D Wooden Signboard (backlit + lantern-lit for clear evening/night reading) */}
+      {/* Readable Double-Sided 3D Wooden Signboard (illuminated for evening/night clarity) */}
       <group
-        position={[2.8, 0, 2.9]}
+        position={[3.2, 0, 3.05]}
         rotation={[0, rotY < 0 ? 0.55 : -0.35, 0]}
       >
         <mesh position={[0, 0.9, 0]} castShadow>
@@ -159,7 +364,6 @@ function BuildingShell({
           <boxGeometry args={[2.75, 0.84, 0.18]} />
           <meshStandardMaterial color="#8B542F" />
         </mesh>
-        {/* Top Banner Lantern Cap & Bulb */}
         <mesh position={[0, 2.42, 0]} castShadow>
           <coneGeometry args={[0.22, 0.14, 6]} />
           <meshStandardMaterial color="#493323" />
@@ -181,7 +385,6 @@ function BuildingShell({
             position={[0, 2.2, 0.85]}
           />
         )}
-        {/* Front plaque & text */}
         <mesh position={[0, 1.8, 0.08]}>
           <boxGeometry args={[2.52, 0.64, 0.06]} />
           <meshStandardMaterial
@@ -201,7 +404,6 @@ function BuildingShell({
         >
           {location.signboard}
         </Text>
-        {/* Back plaque & text so it stays readable from any angle */}
         <mesh position={[0, 1.8, -0.08]}>
           <boxGeometry args={[2.52, 0.64, 0.06]} />
           <meshStandardMaterial
@@ -226,7 +428,7 @@ function BuildingShell({
 
       {/* Visited Star Badge Floating Gently Over Roof */}
       {isVisited && (
-        <mesh position={[0, 6.05, 0]} rotation={[0, 0.4, 0]}>
+        <mesh position={[0, 6.25, 0]} rotation={[0, 0.4, 0]}>
           <octahedronGeometry args={[0.38, 0]} />
           <meshStandardMaterial color="#F4C542" emissive="#F4C542" emissiveIntensity={0.4} />
         </mesh>
@@ -234,7 +436,7 @@ function BuildingShell({
 
       {/* Subtle Hover / Nearby Prompt */}
       {(isNearby || hovered) && !isActive && (
-        <Html position={[0, 6.2, 0]} center distanceFactor={16} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 6.45, 0]} center distanceFactor={16} style={{ pointerEvents: 'none' }}>
           <div className="animate-prompt-bounce whitespace-nowrap border-2 border-[#493323] bg-[#F4C542] px-2.5 py-1 font-pixel-label text-[8px] text-[#493323] shadow-[3px_3px_0_#493323]">
             CLICK TO OPEN {location.title.toUpperCase()}
           </div>

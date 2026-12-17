@@ -229,6 +229,7 @@ interface VillageScene3DProps {
   onSelectLocation: (loc: VillageLocation) => void;
   onCollectStar: (id: string) => void;
   onCuteChirp: () => void;
+  onStartRide?: () => void;
   onReady: () => void;
 }
 
@@ -257,6 +258,7 @@ export function VillageScene3D({
   onSelectLocation,
   onCollectStar,
   onCuteChirp,
+  onStartRide,
   onReady,
 }: VillageScene3DProps) {
   const bgColorRef = useRef<THREE.Color | null>(null);
@@ -274,6 +276,11 @@ export function VillageScene3D({
     <Canvas
       shadows
       dpr={isMobile ? [1, 1.5] : [1, 2]}
+      gl={{
+        antialias: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.05,
+      }}
       camera={{ fov: initialFov, near: 0.5, far: 220, position: [-1.8, 6.2, 53.5] }}
       style={{ touchAction: 'pan-y' }}
       className="h-full w-full"
@@ -307,6 +314,8 @@ export function VillageScene3D({
           scrollDirection={scrollDirection}
           actionState={actionState}
           reducedMotion={reducedMotion}
+          headlightsOn={lighting.lanternGlow > 0.3}
+          onStartRide={onStartRide}
         />
 
         <VillageBuildings3D

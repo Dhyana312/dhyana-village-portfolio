@@ -309,6 +309,20 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     }
   }, [initialLocationId, travelToLocation]);
 
+  const handleReturnToEntrance = useCallback(() => {
+    setActiveDialogueLoc(null);
+    setScrollDir(-1);
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [prefersReducedMotion]);
+
+  const handleStartRide = useCallback(() => {
+    soundEngine.playPopupChime();
+    travelToLocation(villageLocations[0]);
+  }, [travelToLocation]);
+
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
@@ -346,13 +360,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
           }
           onToggleSound={handleToggleSound}
           onSelectLocation={travelToLocation}
-          onReturnToEntrance={() => {
-            setActiveDialogueLoc(null);
-            window.scrollTo({
-              top: 0,
-              behavior: prefersReducedMotion ? 'auto' : 'smooth',
-            });
-          }}
+          onReturnToEntrance={handleReturnToEntrance}
         />
       </div>
 
@@ -386,6 +394,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
                 onSelectLocation={travelToLocation}
                 onCollectStar={handleCollectStar}
                 onCuteChirp={() => soundEngine.playCuteChirp()}
+                onStartRide={handleStartRide}
                 onReady={() => setSceneReady(true)}
               />
             </Suspense>
@@ -396,15 +405,31 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
 
-          {scrollT < 0.03 && !activeDialogueLoc && sceneReady && (
+          {scrollT < 0.025 && !activeDialogueLoc && sceneReady && (
             <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
-              <div className="rpg-hud-pill animate-prompt-bounce px-3 py-1.5 text-center sm:px-4 sm:py-2">
+              <button
+                type="button"
+                onClick={handleStartRide}
+                className="rpg-hud-pill pointer-events-auto animate-prompt-bounce px-3 py-1.5 text-center transition-colors hover:bg-[#F4C542] cursor-pointer sm:px-4 sm:py-2"
+              >
                 <span className="whitespace-nowrap font-pixel-label text-[7px] leading-relaxed text-[#493323] sm:text-[8px] lg:text-[9px]">
                   {isMobile
-                    ? '↓ SWIPE TO WALK · TAP COTTAGE ↓'
-                    : '↓ SCROLL TO EXPLORE VILLAGE · CLICK ANY COTTAGE ↓'}
+                    ? '🚗 TAP CAR OR SWIPE TO RIDE · TAP COTTAGE'
+                    : '🚗 CLICK CAR OR SCROLL TO RIDE · CLICK ANY COTTAGE'}
                 </span>
-              </div>
+              </button>
+            </div>
+          )}
+
+          {scrollT >= 0.88 && !activeDialogueLoc && sceneReady && (
+            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
+              <button
+                type="button"
+                onClick={handleReturnToEntrance}
+                className="pixel-btn pointer-events-auto bg-[#F4C542] px-4 py-2 text-xs font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
+              >
+                <span>🚗 Return Car to Starting</span>
+              </button>
             </div>
           )}
         </>

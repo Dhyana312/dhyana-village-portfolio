@@ -225,7 +225,7 @@ export function GameProgress({
                   className="pixel-btn mt-2 w-full bg-[#36A852] px-3 py-1.5 text-xs font-bold text-[#FFF2D5] hover:bg-[#21833C]"
                 >
                   <Home className="h-3.5 w-3.5" />
-                  <span>Return to Village Entrance</span>
+                  <span>Return Car to Starting</span>
                 </button>
 
                 <button

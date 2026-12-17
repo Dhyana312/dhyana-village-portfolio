@@ -141,18 +141,33 @@ export function VintageCar3D({
         <meshStandardMaterial color={CAR_RED_DARK} roughness={0.35} />
       </mesh>
 
-      {/* Side Doors & Open-Top Rim Rails */}
+      {/* Side Doors, Open-Top Rim Rails & Side-View Mirrors (for crisp rear & front silhouette) */}
       {[-0.64, 0.64].map((sx, idx) => (
         <group key={idx} position={[sx, 0.64, -0.04]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.14, 0.32, 1.25]} />
-            <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+            <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.18} />
           </mesh>
           {/* Chrome beltline molding */}
           <mesh position={[sx > 0 ? 0.08 : -0.08, 0.05, 0]}>
             <boxGeometry args={[0.03, 0.045, 1.18]} />
             <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
           </mesh>
+          {/* Sculpted Side Mirror */}
+          <group position={[sx > 0 ? 0.14 : -0.14, 0.28, 0.42]}>
+            <mesh position={[sx > 0 ? -0.04 : 0.04, -0.04, 0]} rotation={[0, 0, sx > 0 ? -0.5 : 0.5]}>
+              <cylinderGeometry args={[0.018, 0.022, 0.1, 8]} />
+              <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+            </mesh>
+            <mesh scale={[1.1, 0.72, 0.65]} castShadow>
+              <sphereGeometry args={[0.095, 12, 10]} />
+              <meshStandardMaterial color={CAR_RED} roughness={0.24} metalness={0.2} />
+            </mesh>
+            <mesh position={[0, 0, -0.052]} scale={[0.92, 0.62, 0.15]}>
+              <sphereGeometry args={[0.088, 10, 8]} />
+              <meshStandardMaterial color="#D9EEFA" metalness={0.65} roughness={0.1} />
+            </mesh>
+          </group>
         </group>
       ))}
 
@@ -234,13 +249,15 @@ export function VintageCar3D({
         ))}
       </group>
 
-      {/* Chrome Front & Rear Rounded Bumpers */}
-      {[1.58, -1.58].map((bz, bi) => (
-        <mesh key={bi} position={[0, 0.34, bz]} castShadow>
-          <capsuleGeometry args={[0.075, 1.18, 6, 10]} />
-          <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
-        </mesh>
-      ))}
+      {/* Chrome Front & Prominent Wide Rear Bumpers (matching Photo 1 back view) */}
+      <mesh position={[0, 0.34, 1.58]} castShadow>
+        <capsuleGeometry args={[0.075, 1.18, 6, 10]} />
+        <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.32, -1.56]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <capsuleGeometry args={[0.11, 1.26, 8, 12]} />
+        <meshStandardMaterial color="#C8CCE0" metalness={0.78} roughness={0.22} />
+      </mesh>
 
       {/* Classic Chrome Grille & Round Headlights */}
       <mesh position={[0, 0.49, 1.56]}>
@@ -267,18 +284,24 @@ export function VintageCar3D({
         </group>
       ))}
 
-      {/* Side Amber Marker Lights + Rear Taillights */}
+      {/* Side Amber Marker Lights + Prominent Bold Golden-Amber Rear Taillights (matching back-view reference) */}
       {[-0.72, 0.72].map((sx, si) => (
         <mesh key={`marker-${si}`} position={[sx, 0.42, 1.24]}>
           <boxGeometry args={[0.05, 0.06, 0.14]} />
           <meshStandardMaterial color="#F4A524" emissive="#F4A524" emissiveIntensity={0.4} />
         </mesh>
       ))}
-      {[-0.46, 0.46].map((tx, ti) => (
-        <mesh key={`tail-${ti}`} position={[tx, 0.54, -1.52]}>
-          <sphereGeometry args={[0.075, 8, 8]} />
-          <meshStandardMaterial color="#FF2A1F" emissive="#E61914" emissiveIntensity={0.8} />
-        </mesh>
+      {[-0.48, 0.48].map((tx, ti) => (
+        <group key={`tail-${ti}`} position={[tx, 0.52, -1.53]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.28, 0.14, 0.08]} />
+            <meshStandardMaterial color="#4A2B1D" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0, -0.025]}>
+            <boxGeometry args={[0.23, 0.1, 0.06]} />
+            <meshStandardMaterial color="#FFD54F" emissive="#FFB300" emissiveIntensity={0.85} roughness={0.2} />
+          </mesh>
+        </group>
       ))}
 
       {/* Classic Retro Chrome Fuel Cap */}

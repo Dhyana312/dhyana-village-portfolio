@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, Text } from '@react-three/drei';
@@ -461,7 +461,20 @@ function WaterFountain3D({
   onSplash: () => void;
 }) {
   const dropletsRef = useRef<THREE.Group>(null);
+  const streamsRef = useRef<THREE.Group>(null);
+  const rippleRef = useRef<THREE.Mesh>(null);
   const [burstBoost, setBurstBoost] = useState(0);
+
+  const copingSegments = useMemo(() => {
+    return Array.from({ length: 16 }).map((_, idx) => {
+      const a = (idx / 16) * Math.PI * 2;
+      return {
+        x: Math.cos(a) * 2.75,
+        z: Math.sin(a) * 2.75,
+        rotY: -a,
+      };
+    });
+  }, []);
 
   useFrame(({ clock }, delta) => {
     if (reducedMotion) return;
@@ -472,14 +485,24 @@ function WaterFountain3D({
     if (dropletsRef.current) {
       dropletsRef.current.children.forEach((child, idx) => {
         const phase = (t * (1.8 + burstBoost * 1.5) + idx * 0.25) % 1;
-        const angle = (idx / 8) * Math.PI * 2;
-        const radius = phase * (1.1 + burstBoost * 0.6);
-        child.position.set(
-          Math.cos(angle) * radius,
-          2.7 + Math.sin(phase * Math.PI) * (1.1 + burstBoost * 0.9),
-          Math.sin(angle) * radius
-        );
+        const angle = (idx / 12) * Math.PI * 2;
+        const radius = 0.28 + phase * (1.65 + burstBoost * 0.55);
+        const yArc =
+          idx % 2 === 0
+            ? 3.72 + Math.sin(phase * Math.PI) * (0.7 + burstBoost * 0.7) - phase * 1.35
+            : 2.32 + Math.sin(phase * Math.PI) * (0.55 + burstBoost * 0.6) - phase * 1.55;
+        child.position.set(Math.cos(angle) * radius, yArc, Math.sin(angle) * radius);
       });
+    }
+    if (streamsRef.current) {
+      streamsRef.current.children.forEach((child, idx) => {
+        const pulse = 0.92 + Math.sin(t * 7 + idx * 1.1) * 0.1;
+        child.scale.set(pulse, 1, pulse);
+      });
+    }
+    if (rippleRef.current) {
+      const s = 1 + Math.sin(t * 2.6) * 0.06;
+      rippleRef.current.scale.set(s, 1, s);
     }
   });
 
@@ -498,35 +521,138 @@ function WaterFountain3D({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Stone Basin */}
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.1, 2.3, 0.9, 16]} />
-        <meshStandardMaterial color="#D8D0C2" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.78, 0]}>
-        <cylinderGeometry args={[1.85, 1.85, 0.28, 16]} />
-        <meshStandardMaterial color="#55B9D5" roughness={0.18} metalness={0.1} />
-      </mesh>
-      {/* Center Pedestal & Upper Tier */}
-      <mesh position={[0, 1.5, 0]} castShadow>
-        <cylinderGeometry args={[0.45, 0.6, 1.5, 12]} />
-        <meshStandardMaterial color="#B5AC9D" />
-      </mesh>
-      <mesh position={[0, 2.25, 0]} castShadow>
-        <cylinderGeometry args={[1.05, 0.5, 0.4, 14]} />
-        <meshStandardMaterial color="#D8D0C2" />
-      </mesh>
-      <mesh position={[0, 2.65, 0]} castShadow>
-        <cylinderGeometry args={[0.2, 0.3, 0.55, 10]} />
-        <meshStandardMaterial color="#9E9586" />
+      {/* Wide circular stone courtyard base */}
+      <mesh position={[0, 0.05, 0]} receiveShadow>
+        <cylinderGeometry args={[3.35, 3.45, 0.1, 32]} />
+        <meshStandardMaterial color="#B7AEA0" roughness={0.92} />
       </mesh>
 
-      {/* Animated Water Droplets */}
+      {/* Outer travertine circular coping wall */}
+      <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[2.86, 2.94, 0.56, 32]} />
+        <meshStandardMaterial color="#EFE7D8" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.64, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[2.75, 0.18, 12, 32]} />
+        <meshStandardMaterial color="#F7F1E5" roughness={0.76} />
+      </mesh>
+      {/* Segmented stone coping joints matching reference */}
+      {copingSegments.map((seg, idx) => (
+        <mesh
+          key={`coping-${idx}`}
+          position={[seg.x, 0.64, seg.z]}
+          rotation={[0, seg.rotY, 0]}
+          castShadow
+        >
+          <boxGeometry args={[0.38, 0.38, 0.08]} />
+          <meshStandardMaterial color="#DDD2C0" roughness={0.86} />
+        </mesh>
+      ))}
+
+      {/* Vibrant Turquoise Pool Water */}
+      <mesh position={[0, 0.54, 0]} receiveShadow>
+        <cylinderGeometry args={[2.58, 2.58, 0.18, 32]} />
+        <meshStandardMaterial
+          color="#2DD4D4"
+          emissive="#128794"
+          emissiveIntensity={0.22}
+          roughness={0.14}
+          metalness={0.12}
+        />
+      </mesh>
+      <mesh ref={rippleRef} position={[0, 0.645, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.38, 1.56, 32]} />
+        <meshStandardMaterial color="#B8FCFA" transparent opacity={0.45} roughness={0.1} />
+      </mesh>
+
+      {/* Center Pedestal Column (Tier 1 -> Tier 3) */}
+      <mesh position={[0, 1.02, 0]} castShadow>
+        <cylinderGeometry args={[0.52, 0.72, 0.92, 18]} />
+        <meshStandardMaterial color="#E6DDD0" roughness={0.8} />
+      </mesh>
+
+      {/* Tier 1 Scalloped Basin (Lower Large Bowl) */}
+      <mesh position={[0, 1.48, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.48, 0.64, 0.44, 20]} />
+        <meshStandardMaterial color="#EFE7DA" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 1.66, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[1.42, 0.085, 10, 24]} />
+        <meshStandardMaterial color="#F7F1E6" roughness={0.74} />
+      </mesh>
+      <mesh position={[0, 1.66, 0]}>
+        <cylinderGeometry args={[1.34, 1.34, 0.12, 20]} />
+        <meshStandardMaterial color="#4ADFE0" roughness={0.15} metalness={0.1} />
+      </mesh>
+
+      {/* Mid Pedestal & Tier 2 Bowl */}
+      <mesh position={[0, 2.02, 0]} castShadow>
+        <cylinderGeometry args={[0.36, 0.48, 0.68, 16]} />
+        <meshStandardMaterial color="#DFD5C6" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 2.38, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.98, 0.42, 0.36, 18]} />
+        <meshStandardMaterial color="#EFE7DA" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 2.53, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.94, 0.07, 10, 22]} />
+        <meshStandardMaterial color="#F7F1E6" roughness={0.74} />
+      </mesh>
+      <mesh position={[0, 2.53, 0]}>
+        <cylinderGeometry args={[0.88, 0.88, 0.1, 18]} />
+        <meshStandardMaterial color="#58E6E6" roughness={0.14} metalness={0.1} />
+      </mesh>
+
+      {/* Upper Pedestal & Tier 3 Top Finial */}
+      <mesh position={[0, 2.84, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.34, 0.58, 14]} />
+        <meshStandardMaterial color="#DFD5C6" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 3.16, 0]} castShadow>
+        <cylinderGeometry args={[0.56, 0.28, 0.26, 16]} />
+        <meshStandardMaterial color="#EFE7DA" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 3.44, 0]} castShadow>
+        <cylinderGeometry args={[0.14, 0.22, 0.38, 12]} />
+        <meshStandardMaterial color="#E6DDD0" roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 3.68, 0]} castShadow>
+        <sphereGeometry args={[0.16, 12, 12]} />
+        <meshStandardMaterial color="#F7F1E6" roughness={0.72} />
+      </mesh>
+
+      {/* Continuous Falling Water Curtains Between Tiers */}
+      <group ref={streamsRef}>
+        {Array.from({ length: 10 }).map((_, idx) => {
+          const a = (idx / 10) * Math.PI * 2;
+          return (
+            <group key={`stream-${idx}`}>
+              {/* Top -> Mid bowl */}
+              <mesh position={[Math.cos(a) * 0.55, 2.86, Math.sin(a) * 0.55]}>
+                <cylinderGeometry args={[0.04, 0.06, 0.62, 6]} />
+                <meshStandardMaterial color="#A8F5F7" transparent opacity={0.76} roughness={0.12} />
+              </mesh>
+              {/* Mid -> Lower bowl */}
+              <mesh position={[Math.cos(a) * 0.96, 2.08, Math.sin(a) * 0.96]}>
+                <cylinderGeometry args={[0.045, 0.075, 0.82, 6]} />
+                <meshStandardMaterial color="#95EFF2" transparent opacity={0.74} roughness={0.12} />
+              </mesh>
+              {/* Lower -> Main pool */}
+              <mesh position={[Math.cos(a) * 1.44, 1.12, Math.sin(a) * 1.44]}>
+                <cylinderGeometry args={[0.055, 0.09, 1.04, 6]} />
+                <meshStandardMaterial color="#84E9ED" transparent opacity={0.72} roughness={0.12} />
+              </mesh>
+            </group>
+          );
+        })}
+      </group>
+
+      {/* Animated Water Droplets & Plume */}
       <group ref={dropletsRef}>
-        {Array.from({ length: 8 }).map((_, i) => (
-          <mesh key={i} position={[0, 2.9, 0]}>
-            <sphereGeometry args={[0.13, 6, 6]} />
-            <meshStandardMaterial color="#55B9D5" emissive="#55B9D5" emissiveIntensity={0.25} />
+        {Array.from({ length: 12 }).map((_, i) => (
+          <mesh key={i} position={[0, 3.7, 0]}>
+            <sphereGeometry args={[0.1, 7, 7]} />
+            <meshStandardMaterial color="#BFF9FA" emissive="#55D8E5" emissiveIntensity={0.3} />
           </mesh>
         ))}
       </group>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToTrail, getTerrainHeight } from '../data/world3d';
+import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToRiver, distanceToTrail, getTerrainHeight } from '../data/world3d';
 
 const FLOWER_PALETTE = [
   '#E96B9A', // Pink
@@ -24,7 +24,7 @@ function isClearOfBuildings(x: number, z: number, minRadius = 6.2): boolean {
   // Keep ponds & fountain clear
   if (Math.hypot(x - 11.5, z - 26) < 4.8) return false;
   if (Math.hypot(x - -12.5, z - -39) < 4.6) return false;
-  if (Math.hypot(x - 0.8, z - -58.5) < 3.5) return false;
+  if (Math.hypot(x - 0.8, z - -58.5) < 4.2) return false;
   return true;
 }
 
@@ -69,6 +69,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       const x = (rand(attempts * 1.1) - 0.5) * 60;
       const z = 48 - rand(attempts * 2.3) * 156;
       if (distanceToTrail(x, z) < 2.85) continue;
+      if (distanceToRiver(x, z) < 4.7) continue;
       if (!isClearOfBuildings(x, z, 5.2)) continue;
       const y = getTerrainHeight(x, z);
       const colorHex = FLOWER_PALETTE[Math.floor(rand(attempts * 3.7) * FLOWER_PALETTE.length)];
@@ -88,6 +89,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       const x = (rand(attempts * 5.3 + 9) - 0.5) * 62;
       const z = 48 - rand(attempts * 6.1 + 3) * 158;
       if (distanceToTrail(x, z) < 2.65) continue;
+      if (distanceToRiver(x, z) < 4.6) continue;
       if (!isClearOfBuildings(x, z, 4.8)) continue;
       gr.push({
         x,
@@ -106,6 +108,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       const x = (rand(attempts * 13.7 + 5) - 0.5) * 68;
       const z = 48 - rand(attempts * 14.3 + 2) * 160;
       if (distanceToTrail(x, z) < 4.2) continue;
+      if (distanceToRiver(x, z) < 5.4) continue;
       if (!isClearOfBuildings(x, z, 5.8)) continue;
       bs.push({
         x,
@@ -116,11 +119,11 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
     }
 
-    // Place 120 realistic branching oak trees + 48 tall storybook cypress/pine trees (168 total)
-    const pineGreens = ['#206D35', '#297E3D', '#328E45'];
+    // Place realistic branching oak trees + tall smooth rounded cypress trees (168 total)
+    const cypressGreens = ['#247D3E', '#2D8D46', '#1D6B35'];
     attempts = 0;
     let totalPlaced = 0;
-    while (totalPlaced < 168 && attempts < 3600) {
+    while (totalPlaced < 168 && attempts < 4200) {
       attempts++;
       const isHorizonBackdrop = attempts % 5 === 0;
       const side = attempts % 2 === 0 ? 1 : -1;
@@ -131,9 +134,10 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         ? -88 - rand(attempts * 10.1) * 34
         : 48 - rand(attempts * 10.7) * 165;
       if (distanceToTrail(x, z) < 5.5) continue;
+      if (distanceToRiver(x, z) < 6.1) continue;
       if (!isClearOfBuildings(x, z, 6.8)) continue;
       const y = getTerrainHeight(x, z);
-      const scale = 0.88 + rand(attempts * 11.4) * 0.72;
+      const scale = 0.92 + rand(attempts * 11.4) * 0.78;
       totalPlaced++;
 
       if (totalPlaced % 4 === 0) {
@@ -142,7 +146,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
           y,
           z,
           scale,
-          color: new THREE.Color(pineGreens[totalPlaced % pineGreens.length]),
+          color: new THREE.Color(cypressGreens[totalPlaced % cypressGreens.length]),
         });
       } else {
         oakList.push({
@@ -283,7 +287,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       oakCanopyRef.current.computeBoundingSphere();
     }
 
-    // Cypress / Pine Trees: trunk + 3 stacked tapered tiers (Photo 4)
+    // Tall Smooth Columnar Cypress Trees (Matching Reference Foliage)
     if (pineTrunksRef.current && pineTiersRef.current) {
       pines.forEach((pine, i) => {
         dummy.position.set(pine.x, pine.y + 0.9 * pine.scale, pine.z);
@@ -292,18 +296,25 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         dummy.updateMatrix();
         pineTrunksRef.current!.setMatrixAt(i, dummy.matrix);
 
-        [
-          { y: 1.9, r: 1.05, shade: 0.92 },
-          { y: 2.85, r: 0.82, shade: 1.0 },
-          { y: 3.7, r: 0.56, shade: 1.1 },
-        ].forEach((tier, ti) => {
-          dummy.position.set(pine.x, pine.y + tier.y * pine.scale, pine.z);
-          dummy.rotation.set(0, ti * 0.6, 0);
-          dummy.scale.set(pine.scale * tier.r, pine.scale * 1.15, pine.scale * tier.r);
+        const yaw = (i * 1.37) % (Math.PI * 2);
+        const sideOffsetX = Math.cos(yaw) * 0.58 * pine.scale;
+        const sideOffsetZ = Math.sin(yaw) * 0.58 * pine.scale;
+        const parts = [
+          // Tall rounded columnar body
+          { dx: 0, y: 3.15, dz: 0, sx: 0.95, sy: 1.18, sz: 0.95, shade: 1.04 },
+          // Fuller lower skirt for organic tapered silhouette
+          { dx: 0, y: 1.88, dz: 0, sx: 1.22, sy: 0.58, sz: 1.22, shade: 0.92 },
+          // Companion twin cypress shoot
+          { dx: sideOffsetX, y: 1.95, dz: sideOffsetZ, sx: 0.56, sy: 0.7, sz: 0.56, shade: 1.1 },
+        ];
+        parts.forEach((part, ti) => {
+          dummy.position.set(pine.x + part.dx, pine.y + part.y * pine.scale, pine.z + part.dz);
+          dummy.rotation.set(0, yaw + ti * 0.4, 0);
+          dummy.scale.set(pine.scale * part.sx, pine.scale * part.sy, pine.scale * part.sz);
           dummy.updateMatrix();
           const idx = i * 3 + ti;
           pineTiersRef.current!.setMatrixAt(idx, dummy.matrix);
-          pineTiersRef.current!.setColorAt(idx, pine.color.clone().multiplyScalar(tier.shade));
+          pineTiersRef.current!.setColorAt(idx, pine.color.clone().multiplyScalar(part.shade));
         });
       });
       pineTrunksRef.current.instanceMatrix.needsUpdate = true;
@@ -392,13 +403,13 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         <meshStandardMaterial roughness={0.82} />
       </instancedMesh>
 
-      {/* Tall Storybook Cypress / Pine Trees */}
+      {/* Tall Smooth Columnar Cypress Trees */}
       <instancedMesh ref={pineTrunksRef} args={[undefined, undefined, pines.length]} castShadow frustumCulled={false}>
         <cylinderGeometry args={[0.18, 0.3, 1.8, 8]} />
         <meshStandardMaterial color="#6D3F20" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={pineTiersRef} args={[undefined, undefined, pines.length * 3]} castShadow receiveShadow frustumCulled={false}>
-        <coneGeometry args={[1.1, 1.5, 10]} />
+        <capsuleGeometry args={[0.72, 2.55, 10, 16]} />
         <meshStandardMaterial roughness={0.82} />
       </instancedMesh>
 

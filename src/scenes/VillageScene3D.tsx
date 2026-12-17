@@ -281,7 +281,7 @@ export function VillageScene3D({
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.05,
       }}
-      camera={{ fov: initialFov, near: 0.5, far: 220, position: [-1.8, 6.2, 53.5] }}
+      camera={{ fov: initialFov, near: 0.5, far: 260, position: [-1.8, 6.2, 53.5] }}
       style={{ touchAction: 'pan-y' }}
       className="h-full w-full"
     >

@@ -62,6 +62,60 @@ function computeBridgeTransform() {
 export const BRIDGE_INFO = computeBridgeTransform();
 
 /**
+ * Long continuous S-curve river running perpendicularly beneath the bridge and winding
+ * far across both sides of the valley out to x = -120..+120 so its ends never look cut off.
+ */
+function buildRiverCurve(): THREE.CatmullRomCurve3 {
+  const dir = new THREE.Vector3(
+    Math.cos(BRIDGE_INFO.rotY),
+    0,
+    -Math.sin(BRIDGE_INFO.rotY)
+  ).normalize();
+  const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+
+  const p = (along: number, bend: number) =>
+    BRIDGE_INFO.pos
+      .clone()
+      .addScaledVector(dir, along)
+      .addScaledVector(perp, bend)
+      .setY(0);
+
+  return new THREE.CatmullRomCurve3(
+    [
+      p(-125, 22),
+      p(-85, -14),
+      p(-48, 12),
+      p(-22, -6),
+      p(-5.5, 0),
+      BRIDGE_INFO.pos.clone().setY(0),
+      p(5.5, 0),
+      p(24, 7),
+      p(52, -11),
+      p(90, 15),
+      p(125, -18),
+    ],
+    false,
+    'catmullrom',
+    0.5
+  );
+}
+
+export const RIVER_CURVE = buildRiverCurve();
+
+const RIVER_SAMPLE_PTS = Array.from({ length: 141 }, (_, i) => RIVER_CURVE.getPointAt(i / 140));
+
+export function distanceToRiver(x: number, z: number): number {
+  let minSq = Infinity;
+  for (const pt of RIVER_SAMPLE_PTS) {
+    const dx = pt.x - x;
+    const dz = pt.z - z;
+    const sq = dx * dx + dz * dz;
+    if (sq < minSq) minSq = sq;
+  }
+  return Math.sqrt(minSq);
+}
+
+/**
  * Returns exact bridge arch height at longitudinal offset dz along the bridge (-halfSpan..+halfSpan).
  * Shared by the 3D bridge mesh and trail elevation so wheels & feet touch the arched planks cleanly.
  */

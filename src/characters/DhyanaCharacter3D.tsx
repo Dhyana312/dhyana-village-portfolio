@@ -68,7 +68,9 @@ export function DhyanaCharacter3D({
   const smoothTRef = useRef(targetT);
   const rideBlendRef = useRef(targetT >= 0.022 ? 1 : 0);
   const wheelSpinRef = useRef(0);
+  const steerRef = useRef(0);
   const [wheelSpinSpeed, setWheelSpinSpeed] = useState(0);
+  const [steerAngle, setSteerAngle] = useState(0);
 
   const targetQuat = useRef(new THREE.Quaternion());
   const charQuat = useRef(new THREE.Quaternion());
@@ -145,6 +147,21 @@ export function DhyanaCharacter3D({
         carRootRef.current.quaternion.copy(targetQuat.current);
       } else {
         carRootRef.current.quaternion.slerp(targetQuat.current, Math.min(1, dt * 7.5));
+      }
+    }
+
+    // Update front-wheel steering angle along winding woodland bends
+    const tanNow = posAhead.clone().sub(carPos).setY(0);
+    const tanPrev = carPos.clone().sub(posBehind).setY(0);
+    if (tanNow.lengthSq() > 1e-6 && tanPrev.lengthSq() > 1e-6) {
+      tanNow.normalize();
+      tanPrev.normalize();
+      const crossY = tanPrev.z * tanNow.x - tanPrev.x * tanNow.z;
+      const desiredSteer = THREE.MathUtils.clamp(crossY * 6.5 * (scrollDirection < 0 ? -1 : 1), -0.34, 0.34);
+      const nextSteer = shouldRide ? desiredSteer : 0;
+      if (Math.abs(nextSteer - steerRef.current) > 0.03) {
+        steerRef.current = nextSteer;
+        setSteerAngle(nextSteer);
       }
     }
 
@@ -327,6 +344,7 @@ export function DhyanaCharacter3D({
       <group ref={carRootRef}>
         <VintageCar3D
           wheelSpinSpeed={wheelSpinSpeed}
+          steerAngle={steerAngle}
           headlightsOn={headlightsOn}
           onClick={isStandingAtEntrance ? onStartRide : undefined}
         />

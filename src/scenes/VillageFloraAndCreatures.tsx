@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToRiver, distanceToTrail, getTerrainHeight } from '../data/world3d';
+import { getWoodlandTextures } from './woodlandTextures';
 
 const FLOWER_PALETTE = [
   '#E96B9A', // Pink
@@ -39,6 +40,7 @@ interface InstancedMeadowFloraProps {
 }
 
 function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFloraProps) {
+  const textures = useMemo(() => getWoodlandTextures(), []);
   const flowerStemsRef = useRef<THREE.InstancedMesh>(null);
   const flowerHeadsRef = useRef<THREE.InstancedMesh>(null);
   const grassRef = useRef<THREE.InstancedMesh>(null);
@@ -389,14 +391,14 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
 
-      {/* Branching Oak Trees (Flared Trunk + Limbs + Layered Lush Canopy) */}
+      {/* Branching Oak Trees (Flared Textured Bark Trunk + Limbs + Layered Lush Canopy) */}
       <instancedMesh ref={oakTrunksRef} args={[undefined, undefined, oaks.length]} castShadow receiveShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.22, 0.44, 2.5, 9]} />
-        <meshStandardMaterial color="#7D4C27" roughness={0.9} />
+        <cylinderGeometry args={[0.24, 0.48, 2.6, 10]} />
+        <meshStandardMaterial map={textures.barkMap} color="#7D4C27" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={oakBranchesRef} args={[undefined, undefined, oaks.length * 3]} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.09, 0.16, 1.35, 7]} />
-        <meshStandardMaterial color="#7A4925" roughness={0.9} />
+        <cylinderGeometry args={[0.1, 0.17, 1.45, 7]} />
+        <meshStandardMaterial map={textures.barkMap} color="#7A4925" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={oakCanopyRef} args={[undefined, undefined, oaks.length * 5]} castShadow receiveShadow frustumCulled={false}>
         <sphereGeometry args={[1.0, 14, 12]} />
@@ -406,7 +408,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       {/* Tall Smooth Columnar Cypress Trees */}
       <instancedMesh ref={pineTrunksRef} args={[undefined, undefined, pines.length]} castShadow frustumCulled={false}>
         <cylinderGeometry args={[0.18, 0.3, 1.8, 8]} />
-        <meshStandardMaterial color="#6D3F20" roughness={0.9} />
+        <meshStandardMaterial map={textures.barkMap} color="#6D3F20" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={pineTiersRef} args={[undefined, undefined, pines.length * 3]} castShadow receiveShadow frustumCulled={false}>
         <capsuleGeometry args={[0.72, 2.55, 10, 16]} />
@@ -944,6 +946,247 @@ interface VillageFloraAndCreaturesProps {
   onCuteChirp: () => void;
 }
 
+/**
+ * Towering Gnarled Ancient Woodland Canopy Trees + Overhead Paper String-Lantern Garlands
+ * & Drifting Forest Fireflies — matching the magical fairy-tale forest atmosphere!
+ */
+function WoodlandCanopyAndGarlands3D({
+  reducedMotion,
+  lanternGlow,
+}: {
+  reducedMotion: boolean;
+  lanternGlow: number;
+}) {
+  const textures = useMemo(() => getWoodlandTextures(), []);
+  const garlandsRef = useRef<THREE.Group>(null);
+  const firefliesRef = useRef<THREE.InstancedMesh>(null);
+
+  const archPairs = useMemo(
+    () => [
+      { left: [-8.2, 30] as [number, number], right: [8.5, 30] as [number, number], h: 7.4 },
+      { left: [-8.2, 13] as [number, number], right: [8.2, 11] as [number, number], h: 7.6 },
+      { left: [-8.6, -2] as [number, number], right: [8.6, -1.5] as [number, number], h: 7.8 },
+      { left: [-8.2, -24] as [number, number], right: [8.2, -25] as [number, number], h: 7.5 },
+      { left: [-8.2, -46] as [number, number], right: [8.2, -47] as [number, number], h: 7.6 },
+      { left: [-8.2, -68] as [number, number], right: [8.2, -69] as [number, number], h: 7.4 },
+    ],
+    []
+  );
+
+  // Precompute curved overhead bough tubes, catenary lantern ropes, and glowing lantern positions
+  const garlandData = useMemo(() => {
+    const lanternPalette = ['#FFA036', '#FFD55C', '#A6E688', '#FFA036', '#FFD55C', '#A6E688', '#FF9F38'];
+    return archPairs.map((pair, pi) => {
+      const [lx, lz] = pair.left;
+      const [rx, rz] = pair.right;
+      const ly = getTerrainHeight(lx, lz);
+      const ry = getTerrainHeight(rx, rz);
+
+      const leftBranchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, ly + 3.4, lz),
+        new THREE.Vector3(lx * 0.65, ly + 5.9, lz - 0.3),
+        new THREE.Vector3(lx * 0.12, ly + pair.h + 0.3, (lz + rz) * 0.5),
+      ]);
+      const rightBranchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(rx, ry + 3.4, rz),
+        new THREE.Vector3(rx * 0.65, ry + 6.0, rz + 0.3),
+        new THREE.Vector3(rx * 0.1, ry + pair.h + 0.4, (lz + rz) * 0.5),
+      ]);
+
+      const ropeStart = new THREE.Vector3(lx * 0.72, ly + 5.65, lz);
+      const ropeEnd = new THREE.Vector3(rx * 0.72, ry + 5.65, rz);
+      const ropeMid = ropeStart
+        .clone()
+        .lerp(ropeEnd, 0.5)
+        .add(new THREE.Vector3(0, -1.25, 0));
+      const ropeCurve = new THREE.CatmullRomCurve3([ropeStart, ropeMid, ropeEnd]);
+
+      const lanterns = lanternPalette.map((color, li) => {
+        const u = 0.14 + (li / (lanternPalette.length - 1)) * 0.72;
+        const pos = ropeCurve.getPointAt(u);
+        return { pos, color };
+      });
+
+      return {
+        pi,
+        lx,
+        ly,
+        lz,
+        rx,
+        ry,
+        rz,
+        leftBranchGeo: new THREE.TubeGeometry(leftBranchCurve, 14, 0.34, 8, false),
+        rightBranchGeo: new THREE.TubeGeometry(rightBranchCurve, 14, 0.34, 8, false),
+        ropeGeo: new THREE.TubeGeometry(ropeCurve, 18, 0.03, 6, false),
+        lanterns,
+      };
+    });
+  }, [archPairs]);
+
+  // Ambient floating golden woodland fireflies & dappled sun motes across the forest trail
+  const fireflies = useMemo(() => {
+    return Array.from({ length: 54 }).map((_, i) => {
+      const s1 = Math.sin(i * 19.3) * 0.5 + 0.5;
+      const s2 = Math.cos(i * 27.1) * 0.5 + 0.5;
+      return {
+        baseX: (s1 - 0.5) * 26,
+        baseY: 0.9 + s2 * 4.4,
+        baseZ: 42 - (i / 54) * 126,
+        speed: 0.6 + (i % 5) * 0.22,
+        phase: i * 1.15,
+      };
+    });
+  }, []);
+
+  const ffDummy = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    if (garlandsRef.current) {
+      garlandsRef.current.children.forEach((child, idx) => {
+        child.rotation.z = Math.sin(t * 1.3 + idx * 0.9) * 0.015;
+      });
+    }
+    if (firefliesRef.current) {
+      fireflies.forEach((ff, i) => {
+        ffDummy.position.set(
+          ff.baseX + Math.sin(t * ff.speed + ff.phase) * 0.85,
+          ff.baseY + Math.sin(t * ff.speed * 1.4 + ff.phase) * 0.45,
+          ff.baseZ + Math.cos(t * ff.speed * 0.9 + ff.phase) * 0.7
+        );
+        const pulse = 0.65 + Math.sin(t * 3.4 + ff.phase) * 0.35;
+        ffDummy.scale.setScalar(pulse);
+        ffDummy.updateMatrix();
+        firefliesRef.current!.setMatrixAt(i, ffDummy.matrix);
+      });
+      firefliesRef.current.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  const lanternEmissive = Math.max(0.85, lanternGlow * 1.75);
+
+  return (
+    <group>
+      {/* Towering Ancient Woodland Canopy Oak Pairs */}
+      {garlandData.map((g) => (
+        <group key={`arch-${g.pi}`}>
+          {/* Left Hero Tree Trunk + Flared Gnarled Roots + Overhead Bough */}
+          <group position={[g.lx, g.ly, g.lz]}>
+            <mesh position={[0, 2.5, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.52, 0.92, 5.2, 12]} />
+              <meshStandardMaterial map={textures.barkMap} color="#6E4427" roughness={0.92} />
+            </mesh>
+            {[0, 1.5, 3.1, 4.7].map((ra, ri) => (
+              <mesh
+                key={ri}
+                position={[Math.cos(ra) * 0.78, 0.32, Math.sin(ra) * 0.78]}
+                rotation={[Math.sin(ra) * 0.55, ra, -Math.cos(ra) * 0.55]}
+                castShadow
+              >
+                <capsuleGeometry args={[0.24, 0.85, 6, 8]} />
+                <meshStandardMaterial map={textures.barkMap} color="#5C371E" roughness={0.94} />
+              </mesh>
+            ))}
+            {[
+              [-0.8, 5.9, 0.4, 2.0, '#266C37'],
+              [0.9, 6.4, -0.5, 2.2, '#348342'],
+              [0, 7.1, 0.2, 1.9, '#489F4C'],
+            ].map(([cx, cy, cz, cr, col], ci) => (
+              <mesh key={ci} position={[cx as number, cy as number, cz as number]} scale={[1.15, 0.78, 1.15]} castShadow>
+                <sphereGeometry args={[cr as number, 12, 10]} />
+                <meshStandardMaterial color={col as string} roughness={0.84} />
+              </mesh>
+            ))}
+          </group>
+
+          {/* Right Hero Tree Trunk + Flared Roots + Canopy */}
+          <group position={[g.rx, g.ry, g.rz]}>
+            <mesh position={[0, 2.5, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.52, 0.92, 5.2, 12]} />
+              <meshStandardMaterial map={textures.barkMap} color="#6E4427" roughness={0.92} />
+            </mesh>
+            {[0.4, 2.0, 3.6, 5.2].map((ra, ri) => (
+              <mesh
+                key={ri}
+                position={[Math.cos(ra) * 0.78, 0.32, Math.sin(ra) * 0.78]}
+                rotation={[Math.sin(ra) * 0.55, ra, -Math.cos(ra) * 0.55]}
+                castShadow
+              >
+                <capsuleGeometry args={[0.24, 0.85, 6, 8]} />
+                <meshStandardMaterial map={textures.barkMap} color="#5C371E" roughness={0.94} />
+              </mesh>
+            ))}
+            {[
+              [-0.9, 6.3, -0.4, 2.1, '#2D773B'],
+              [0.8, 5.9, 0.5, 2.0, '#246633'],
+              [0, 7.0, -0.2, 1.85, '#469C4A'],
+            ].map(([cx, cy, cz, cr, col], ci) => (
+              <mesh key={ci} position={[cx as number, cy as number, cz as number]} scale={[1.15, 0.78, 1.15]} castShadow>
+                <sphereGeometry args={[cr as number, 12, 10]} />
+                <meshStandardMaterial color={col as string} roughness={0.84} />
+              </mesh>
+            ))}
+          </group>
+
+          {/* Sweeping Overhead Boughs Framing the Trail Sky */}
+          <mesh geometry={g.leftBranchGeo} castShadow>
+            <meshStandardMaterial map={textures.barkMap} color="#613B21" roughness={0.92} />
+          </mesh>
+          <mesh geometry={g.rightBranchGeo} castShadow>
+            <meshStandardMaterial map={textures.barkMap} color="#613B21" roughness={0.92} />
+          </mesh>
+          <mesh
+            position={[(g.lx + g.rx) * 0.08, Math.max(g.ly, g.ry) + 8.3, (g.lz + g.rz) * 0.5]}
+            scale={[2.6, 0.9, 1.5]}
+            castShadow
+          >
+            <sphereGeometry args={[1.65, 14, 10]} />
+            <meshStandardMaterial color="#2D783B" roughness={0.84} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Glowing Overhead Catenary String-Lantern Garlands */}
+      <group ref={garlandsRef}>
+        {garlandData.map((g) => (
+          <group key={`garland-${g.pi}`}>
+            <mesh geometry={g.ropeGeo}>
+              <meshStandardMaterial color="#3A281A" roughness={0.9} />
+            </mesh>
+            {g.lanterns.map((ln, li) => (
+              <group key={`paper-lantern-${g.pi}-${li}`} position={[ln.pos.x, ln.pos.y - 0.14, ln.pos.z]}>
+                <mesh position={[0, 0.13, 0]}>
+                  <cylinderGeometry args={[0.05, 0.06, 0.05, 8]} />
+                  <meshStandardMaterial color="#3D2719" />
+                </mesh>
+                <mesh>
+                  <sphereGeometry args={[0.21, 12, 10]} />
+                  <meshStandardMaterial
+                    color={ln.color}
+                    emissive={ln.color}
+                    emissiveIntensity={lanternEmissive}
+                    roughness={0.35}
+                  />
+                </mesh>
+                <mesh position={[0, -0.17, 0]}>
+                  <cylinderGeometry args={[0.05, 0.04, 0.04, 8]} />
+                  <meshStandardMaterial color="#3D2719" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        ))}
+      </group>
+
+      {/* Ambient Floating Golden Woodland Fireflies */}
+      <instancedMesh ref={firefliesRef} args={[undefined, undefined, fireflies.length]} frustumCulled={false}>
+        <sphereGeometry args={[0.065, 6, 6]} />
+        <meshBasicMaterial color="#FFE98A" transparent opacity={0.82} />
+      </instancedMesh>
+    </group>
+  );
+}
+
 export function VillageFloraAndCreatures({
   reducedMotion,
   windSpeedKmh = 8,
@@ -956,6 +1199,7 @@ export function VillageFloraAndCreatures({
   return (
     <group>
       <InstancedMeadowFlora reducedMotion={reducedMotion} windSpeedKmh={windSpeedKmh} />
+      <WoodlandCanopyAndGarlands3D reducedMotion={reducedMotion} lanternGlow={lanternGlow} />
       <VillageStreetLights3D lanternGlow={lanternGlow} />
 
       {/* 3D Park Benches & Lanterns cleanly beside the Road (never on the road) */}

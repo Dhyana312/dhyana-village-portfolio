@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Text } from '@react-three/drei';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { DESTINATIONS_3D } from '../data/world3d';
+import { getWoodlandTextures } from '../scenes/woodlandTextures';
 
 interface VillageBuildings3DProps {
   nearbyId: LocationId | null;
@@ -25,6 +26,7 @@ interface BuildingShellProps {
   isVisited: boolean;
   windowGlow: number;
   lanternGlow: number;
+  reducedMotion: boolean;
   onSelect: () => void;
   children?: React.ReactNode;
 }
@@ -137,12 +139,41 @@ function BuildingShell({
   isVisited,
   windowGlow,
   lanternGlow,
+  reducedMotion,
   onSelect,
   children,
 }: BuildingShellProps) {
   const [hovered, setHovered] = useState(false);
-  const bannerGlow = Math.min(0.92, Math.max(0.12, lanternGlow * 0.62));
+  const textures = useMemo(() => getWoodlandTextures(), []);
+  const bannerGlow = Math.min(0.92, Math.max(0.14, lanternGlow * 0.65));
   const roofPitch = 0.62;
+  const peakLanternRef = useRef<THREE.Group>(null);
+  const starRef = useRef<THREE.Mesh>(null);
+
+  // Sculpted shepherd's-hook curled timber finial arcing forward from the roof peak (like the forest cottages!)
+  const peakCurlGeo = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 5.14, 2.1),
+      new THREE.Vector3(0, 5.65, 2.6),
+      new THREE.Vector3(0, 5.95, 3.05),
+      new THREE.Vector3(0, 5.78, 3.38),
+      new THREE.Vector3(0, 5.42, 3.32),
+    ]);
+    return new THREE.TubeGeometry(curve, 18, 0.085, 8, false);
+  }, []);
+
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    const t = clock.getElapsedTime();
+    if (peakLanternRef.current) {
+      peakLanternRef.current.rotation.z = Math.sin(t * 1.7 + position[2]) * 0.075;
+      peakLanternRef.current.rotation.x = Math.cos(t * 1.3 + position[0]) * 0.04;
+    }
+    if (starRef.current) {
+      starRef.current.rotation.y = t * 1.5;
+      starRef.current.position.y = 6.28 + Math.sin(t * 2.4) * 0.14;
+    }
+  });
 
   return (
     <group
@@ -203,18 +234,26 @@ function BuildingShell({
         </mesh>
       ))}
 
-      {/* Main Cream Plaster Cottage Walls */}
+      {/* Main Warm Textured Plaster Cottage Walls */}
       <mesh position={[0, 1.88, 0]} castShadow receiveShadow>
         <boxGeometry args={[4.4, 2.65, 3.6]} />
-        <meshStandardMaterial color={location.wallColor} roughness={0.84} />
+        <meshStandardMaterial
+          map={textures.plasterWallMap}
+          color={location.wallColor}
+          roughness={0.86}
+        />
       </mesh>
 
       {/* True Triangular Gable Attic Wall Block (flush inside pitched roof) */}
       <mesh geometry={GABLE_WALL_GEO} position={[0, 3.16, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={location.wallColor} roughness={0.84} />
+        <meshStandardMaterial
+          map={textures.plasterWallMap}
+          color={location.wallColor}
+          roughness={0.86}
+        />
       </mesh>
 
-      {/* Dark Oak Half-Timber Framing Posts & Crossbeams */}
+      {/* Dark Oak Aged Half-Timber Framing Posts & Crossbeams */}
       {[
         [-2.2, 1.9, 1.8],
         [2.2, 1.9, 1.8],
@@ -223,17 +262,16 @@ function BuildingShell({
         [-0.08, 1.9, 1.81],
       ].map(([tx, ty, tz], ti) => (
         <mesh key={`timber-post-${ti}`} position={[tx, ty, tz]} castShadow>
-          <boxGeometry args={[0.2, 2.68, 0.2]} />
-          <meshStandardMaterial color="#6D4122" roughness={0.86} />
+          <boxGeometry args={[0.21, 2.68, 0.21]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#8D5832" roughness={0.86} />
         </mesh>
       ))}
-      {/* Horizontal half-timber belly band */}
       <mesh position={[0, 3.16, 0]} castShadow>
-        <boxGeometry args={[4.54, 0.2, 3.74]} />
-        <meshStandardMaterial color="#6D4122" roughness={0.86} />
+        <boxGeometry args={[4.56, 0.22, 3.76]} />
+        <meshStandardMaterial map={textures.woodPlankMap} color="#8D5832" roughness={0.86} />
       </mesh>
 
-      {/* Steep Pitched Gable Roof with Shingle Strips + Prominent Timber Ridge Log */}
+      {/* Enchanted Woodland Moss-Green Shingled Gable Roof + Colored Accent Eave Trim */}
       {[-1, 1].map((side) => (
         <group
           key={`roof-slope-${side}`}
@@ -241,28 +279,84 @@ function BuildingShell({
           rotation={[0, 0, -side * roofPitch]}
         >
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[3.15, 0.2, 4.45]} />
-            <meshStandardMaterial color={location.roofColor} roughness={0.72} />
+            <boxGeometry args={[3.24, 0.22, 4.6]} />
+            <meshStandardMaterial map={textures.mossRoofMap} color="#D8F0D2" roughness={0.78} />
           </mesh>
-          {/* Decorative wooden roof shingle tier ridges */}
+          {/* Destination accent trim edge along eaves */}
+          <mesh position={[side * 1.54, -0.02, 0]} castShadow>
+            <boxGeometry args={[0.18, 0.26, 4.64]} />
+            <meshStandardMaterial color={location.roofColor} roughness={0.68} />
+          </mesh>
+          {/* Decorative moss-shingle tier ridges */}
           {[-0.95, -0.35, 0.25, 0.85].map((sx, si) => (
-            <mesh key={si} position={[side * sx, 0.11, 0]} castShadow>
-              <boxGeometry args={[0.45, 0.06, 4.42]} />
-              <meshStandardMaterial color={si % 2 === 0 ? location.roofColor : '#B57F47'} roughness={0.78} />
+            <mesh key={si} position={[side * sx, 0.12, 0]} castShadow>
+              <boxGeometry args={[0.45, 0.06, 4.56]} />
+              <meshStandardMaterial
+                map={textures.mossRoofMap}
+                color={si % 2 === 0 ? '#CEEBC7' : '#8CC57E'}
+                roughness={0.82}
+              />
             </mesh>
           ))}
         </group>
       ))}
 
-      {/* Heavy Ridge Beam & Front Circular Timber Medallion (Photo 1) */}
+      {/* Heavy Ridge Beam + Iconic Curled Timber Shepherd's-Hook Peak & Hanging Glowing Lantern */}
       <mesh position={[0, 5.18, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.16, 4.6, 12]} />
-        <meshStandardMaterial color="#8B542F" roughness={0.82} />
+        <cylinderGeometry args={[0.16, 0.16, 4.75, 12]} />
+        <meshStandardMaterial map={textures.woodPlankMap} color="#7D4927" roughness={0.82} />
       </mesh>
-      <mesh position={[0, 5.18, 2.3]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.24, 0.24, 0.12, 14]} />
-        <meshStandardMaterial color="#A86B3D" roughness={0.8} />
+      <mesh geometry={peakCurlGeo} castShadow>
+        <meshStandardMaterial map={textures.woodPlankMap} color="#6D3F20" roughness={0.82} />
       </mesh>
+      <group ref={peakLanternRef} position={[0, 5.4, 3.3]}>
+        <mesh position={[0, -0.14, 0]}>
+          <cylinderGeometry args={[0.02, 0.02, 0.28, 6]} />
+          <meshStandardMaterial color="#3A281E" />
+        </mesh>
+        <mesh position={[0, -0.32, 0]}>
+          <coneGeometry args={[0.3, 0.2, 6]} />
+          <meshStandardMaterial color="#493323" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, -0.56, 0]}>
+          <cylinderGeometry args={[0.2, 0.15, 0.38, 6]} />
+          <meshStandardMaterial
+            color="#FFEFA8"
+            emissive="#FFA726"
+            emissiveIntensity={Math.max(0.75, lanternGlow * 1.8)}
+          />
+        </mesh>
+        <mesh position={[0, -0.78, 0]}>
+          <coneGeometry args={[0.15, 0.1, 6]} />
+          <meshStandardMaterial color="#493323" />
+        </mesh>
+        <pointLight
+          color="#FFC85C"
+          intensity={Math.max(1.25, lanternGlow * 3.2)}
+          distance={12}
+          decay={1.7}
+          position={[0, -0.6, 0.15]}
+        />
+      </group>
+
+      {/* Lush Climbing Woodland Ivy & Wildflowers on Cottage Corners */}
+      {[
+        [-2.25, 1.35, 1.88, '#2D8A3E', '#E96B9A'],
+        [-2.22, 2.25, 1.72, '#3BA44A', '#F4C542'],
+        [2.25, 1.45, 1.84, '#2D8A3E', '#9463C7'],
+        [2.22, 2.4, 1.65, '#47B254', '#FFF2D5'],
+      ].map(([vx, vy, vz, leafCol, bloomCol], vi) => (
+        <group key={`vine-${vi}`} position={[vx as number, vy as number, vz as number]}>
+          <mesh castShadow>
+            <dodecahedronGeometry args={[0.34, 1]} />
+            <meshStandardMaterial color={leafCol as string} roughness={0.86} />
+          </mesh>
+          <mesh position={[0, 0.16, 0.22]}>
+            <sphereGeometry args={[0.11, 8, 8]} />
+            <meshStandardMaterial color={bloomCol as string} roughness={0.65} />
+          </mesh>
+        </group>
+      ))}
 
       {/* Cozy Side Dormer Window on Left Roof Slope (matching Photo 1) */}
       <group position={[-1.25, 4.18, 1.35]}>
@@ -293,31 +387,58 @@ function BuildingShell({
         </mesh>
       </group>
 
-      {/* Paneled Wooden Door with Canopy Porch Roof (Right side of facade) */}
-      <group position={[0.9, 1.46, 1.84]}>
+      {/* Arched Storybook Oak Door with Mossy Porch Roof (Right side of facade) */}
+      <group position={[0.9, 1.44, 1.84]}>
         <mesh castShadow>
-          <boxGeometry args={[1.02, 1.82, 0.16]} />
-          <meshStandardMaterial color="#6D3F20" roughness={0.82} />
+          <boxGeometry args={[1.04, 1.78, 0.16]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#7A4826" roughness={0.84} />
         </mesh>
-        <mesh position={[0, 0, 0.04]}>
-          <boxGeometry args={[0.86, 1.66, 0.12]} />
-          <meshStandardMaterial color="#8A522B" roughness={0.8} />
+        {/* Curved Arched Door Crown */}
+        <mesh position={[0, 0.84, 0.02]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.46, 0.46, 0.16, 16, 1, false, 0, Math.PI]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#965D34" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, -0.02, 0.04]}>
+          <boxGeometry args={[0.84, 1.62, 0.12]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#9C6036" roughness={0.8} />
         </mesh>
         {/* Brass door ring */}
         <mesh position={[0.26, -0.04, 0.13]}>
           <torusGeometry args={[0.06, 0.018, 6, 12]} />
           <meshStandardMaterial color="#E6BA4D" metalness={0.65} roughness={0.3} />
         </mesh>
-        {/* Cozy Wooden Porch Canopy Over Door */}
-        <mesh position={[0, 1.08, 0.32]} rotation={[0.35, 0, 0]} castShadow>
-          <boxGeometry args={[1.38, 0.12, 0.82]} />
-          <meshStandardMaterial color={location.roofColor} roughness={0.72} />
+        {/* Mossy Wooden Porch Canopy Over Door */}
+        <mesh position={[0, 1.15, 0.34]} rotation={[0.35, 0, 0]} castShadow>
+          <boxGeometry args={[1.44, 0.12, 0.88]} />
+          <meshStandardMaterial map={textures.mossRoofMap} color="#CEEBC7" roughness={0.78} />
         </mesh>
       </group>
 
-      {/* Multi-Pane Cozy Cottage Windows + Upper Attic Window */}
-      <MullionWindow position={[-1.08, 1.56, 1.84]} size={[0.72, 0.84]} windowGlow={windowGlow} />
-      <MullionWindow position={[-0.08, 3.74, 1.84]} size={[0.66, 0.68]} windowGlow={windowGlow} />
+      {/* Cozy Glowing Ground Window + Round Cross-Mullioned Forest Attic Window */}
+      <MullionWindow position={[-1.08, 1.56, 1.84]} size={[0.74, 0.84]} windowGlow={windowGlow} />
+      <group position={[0, 3.82, 1.83]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[0.38, 0.075, 10, 22]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#7A4826" roughness={0.82} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.34, 0.34, 0.08, 18]} />
+          <meshStandardMaterial
+            color="#F9D56E"
+            emissive="#FFB732"
+            emissiveIntensity={Math.max(0.32, windowGlow * 1.1)}
+            roughness={0.22}
+          />
+        </mesh>
+        <mesh position={[0, 0, 0.055]}>
+          <boxGeometry args={[0.055, 0.68, 0.04]} />
+          <meshStandardMaterial color="#5D371B" />
+        </mesh>
+        <mesh position={[0, 0, 0.055]}>
+          <boxGeometry args={[0.68, 0.055, 0.04]} />
+          <meshStandardMaterial color="#5D371B" />
+        </mesh>
+      </group>
 
       {/* Left Front Rustic Wooden Porch Fence & Potted Cypress Shrubs (Photo 1) */}
       <group position={[-1.25, 0.92, 2.2]}>
@@ -432,11 +553,11 @@ function BuildingShell({
         </Text>
       </group>
 
-      {/* Visited Star Badge Floating Gently Over Roof */}
+      {/* Visited Star Badge Floating & Spinning Gently Over Roof */}
       {isVisited && (
-        <mesh position={[0, 6.25, 0]} rotation={[0, 0.4, 0]}>
+        <mesh ref={starRef} position={[0, 6.28, 0]} rotation={[0, 0.4, 0]}>
           <octahedronGeometry args={[0.38, 0]} />
-          <meshStandardMaterial color="#F4C542" emissive="#F4C542" emissiveIntensity={0.4} />
+          <meshStandardMaterial color="#F4C542" emissive="#F4C542" emissiveIntensity={0.5} />
         </mesh>
       )}
 
@@ -748,6 +869,7 @@ export function VillageBuildings3D({
     LocationId,
     VillageLocation
   >;
+  const textures = useMemo(() => getWoodlandTextures(), []);
 
   return (
     <group>
@@ -761,6 +883,7 @@ export function VillageBuildings3D({
         isVisited={visitedIds.includes('welcome')}
         windowGlow={windowGlow}
         lanternGlow={lanternGlow}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectLocation(byId.welcome)}
       >
         {/* Cozy Brick Chimney & Smoke */}
@@ -791,6 +914,7 @@ export function VillageBuildings3D({
         isVisited={visitedIds.includes('skills')}
         windowGlow={windowGlow}
         lanternGlow={lanternGlow}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectLocation(byId.skills)}
       >
         {/* Translucent Sky-Blue Greenhouse Skylight */}
@@ -831,6 +955,7 @@ export function VillageBuildings3D({
         isVisited={visitedIds.includes('experience')}
         windowGlow={windowGlow}
         lanternGlow={lanternGlow}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectLocation(byId.experience)}
       >
         {/* Golden Analytics Emblem */}
@@ -882,6 +1007,7 @@ export function VillageBuildings3D({
           isVisited={visitedIds.includes('projects')}
           windowGlow={windowGlow}
           lanternGlow={lanternGlow}
+          reducedMotion={reducedMotion}
           onSelect={() => onSelectLocation(byId.projects)}
         >
           {/* Rooftop Flag Pennants */}
@@ -912,15 +1038,19 @@ export function VillageBuildings3D({
         >
           <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
             <boxGeometry args={[4.2, 0.4, 3.6]} />
-            <meshStandardMaterial color="#B5AC9D" />
+            <meshStandardMaterial color="#8F887D" roughness={0.9} />
           </mesh>
           <mesh position={[0, 1.6, 0]} castShadow receiveShadow>
             <boxGeometry args={[3.7, 2.4, 3.1]} />
-            <meshStandardMaterial color="#FFF2D5" />
+            <meshStandardMaterial map={textures.plasterWallMap} color="#FFF2D5" roughness={0.86} />
           </mesh>
           <mesh position={[0, 3.6, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
             <coneGeometry args={[3.0, 1.85, 4]} />
-            <meshStandardMaterial color="#55B9D5" />
+            <meshStandardMaterial map={textures.mossRoofMap} color="#CBE8C5" roughness={0.78} />
+          </mesh>
+          <mesh position={[0, 4.72, 0]}>
+            <cylinderGeometry args={[0.14, 0.12, 0.3, 6]} />
+            <meshStandardMaterial color="#FFEFA8" emissive="#FFA726" emissiveIntensity={Math.max(0.6, lanternGlow * 1.4)} />
           </mesh>
           {/* Tech Screen Sign */}
           <mesh position={[0, 1.8, 1.6]}>
@@ -956,6 +1086,7 @@ export function VillageBuildings3D({
           isVisited={visitedIds.includes('education')}
           windowGlow={windowGlow}
           lanternGlow={lanternGlow}
+          reducedMotion={reducedMotion}
           onSelect={() => onSelectLocation(byId.education)}
         >
           {/* Library Clock Dormer */}
@@ -1007,6 +1138,7 @@ export function VillageBuildings3D({
         isVisited={visitedIds.includes('connect')}
         windowGlow={windowGlow}
         lanternGlow={lanternGlow}
+        reducedMotion={reducedMotion}
         onSelect={() => onSelectLocation(byId.connect)}
       >
         {/* Postal Bell Spire */}

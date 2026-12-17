@@ -12,6 +12,7 @@ import {
   getBridgeArchY,
   getTerrainHeight,
 } from '../data/world3d';
+import { getWoodlandTextures } from './woodlandTextures';
 
 interface VillageTerrainProps {
   wetness?: number;
@@ -31,10 +32,12 @@ export function VillageTerrain({
   cloudOpacity = 0.75,
   lanternGlow = 0.2,
 }: VillageTerrainProps) {
+  const textures = useMemo(() => getWoodlandTextures(), []);
   const pond1Ref = useRef<THREE.Mesh>(null);
   const pond2Ref = useRef<THREE.Mesh>(null);
   const streamSurfaceRef = useRef<THREE.Mesh>(null);
   const rippleGroupRef = useRef<THREE.Group>(null);
+  const lilyGroupRef = useRef<THREE.Group>(null);
 
   const terrainGeometry = useMemo(() => {
     const width = 250;
@@ -91,7 +94,7 @@ export function VillageTerrain({
     return geo;
   }, []);
 
-  const { riverBedGeo, riverWaterGeo, riverShimmers, longBankRocks, longStreamStones } = useMemo(() => {
+  const { riverBedGeo, riverWaterGeo, riverShimmers, longBankRocks, longStreamStones, streamLilyPads, sideBridge } = useMemo(() => {
     const samples = 160;
     const bedHalfW = 3.9;
     const waterHalfW = 3.15;
@@ -103,6 +106,7 @@ export function VillageTerrain({
     const shimmers: { pos: [number, number, number]; rotY: number; len: number }[] = [];
     const bRocks: { pos: [number, number, number]; scale: [number, number, number]; rot: number; color: string }[] = [];
     const sStones: { pos: [number, number, number]; scale: [number, number, number]; color: string }[] = [];
+    const lilyPads: { pos: [number, number, number]; scale: number; rot: number; hasFlower: boolean }[] = [];
     const rockColors = ['#9A988E', '#83817A', '#B2ABA0', '#75746C'];
 
     for (let i = 0; i <= samples; i++) {
@@ -151,7 +155,7 @@ export function VillageTerrain({
         }
       }
 
-      // Stones sticking out gently from the turquoise current away from bridge center
+      // Stones & floating woodland lily pads along the stream current
       if (i % 9 === 0 && distToBridge > 5.0 && Math.abs(pt.x) < 75) {
         const lat = (i % 2 === 0 ? 1 : -1) * (0.7 + (i % 3) * 0.45);
         const sp = pt.clone().addScaledVector(perp, lat);
@@ -161,7 +165,25 @@ export function VillageTerrain({
           color: rockColors[(i + 1) % rockColors.length],
         });
       }
+      if (i % 5 === 2 && distToBridge > 4.2 && Math.abs(pt.x) < 42) {
+        const lat = (i % 2 === 0 ? -1 : 1) * (0.9 + (i % 3) * 0.42);
+        const lp = pt.clone().addScaledVector(perp, lat);
+        lilyPads.push({
+          pos: [lp.x, -0.02, lp.z],
+          scale: 0.42 + (i % 3) * 0.12,
+          rot: (i * 1.1) % (Math.PI * 2),
+          hasFlower: i % 10 === 2,
+        });
+      }
     }
+
+    // Secondary distant rustic footbridge spanning west bend (adds storybook depth!)
+    const sbPt = RIVER_CURVE.getPointAt(0.39);
+    const sbTan = RIVER_CURVE.getTangentAt(0.39).normalize();
+    const sBridge = {
+      pos: [sbPt.x, 0, sbPt.z] as [number, number, number],
+      rotY: Math.atan2(-sbTan.z, sbTan.x),
+    };
 
     const rBed = new THREE.BufferGeometry();
     rBed.setAttribute('position', new THREE.Float32BufferAttribute(bedPos, 3));
@@ -179,6 +201,8 @@ export function VillageTerrain({
       riverShimmers: shimmers,
       longBankRocks: bRocks,
       longStreamStones: sStones,
+      streamLilyPads: lilyPads,
+      sideBridge: sBridge,
     };
   }, []);
 
@@ -320,6 +344,10 @@ export function VillageTerrain({
     }
     if (rippleGroupRef.current) {
       rippleGroupRef.current.position.y = Math.sin(t * 2.2) * 0.012;
+      rippleGroupRef.current.position.x = Math.sin(t * 0.6) * 0.35;
+    }
+    if (lilyGroupRef.current) {
+      lilyGroupRef.current.position.y = Math.sin(t * 1.7) * 0.016;
     }
   });
 
@@ -330,7 +358,7 @@ export function VillageTerrain({
     });
   }, []);
 
-  const roadColor = wetness > 0.3 ? '#9A724A' : '#D4A36E';
+  const roadColor = wetness > 0.3 ? '#8D6948' : '#E8D8BE';
   const roadRoughness = wetness > 0.3 ? 0.22 : 0.88;
   const roadMetalness = wetness > 0.3 ? 0.25 : 0;
 
@@ -347,6 +375,7 @@ export function VillageTerrain({
       </mesh>
       <mesh geometry={roadGeo} receiveShadow>
         <meshStandardMaterial
+          map={textures.cobblePathMap}
           color={roadColor}
           roughness={roadRoughness}
           metalness={roadMetalness}
@@ -421,6 +450,48 @@ export function VillageTerrain({
           <meshStandardMaterial color={rock.color} roughness={0.88} />
         </mesh>
       ))}
+      <group ref={lilyGroupRef}>
+        {streamLilyPads.map((pad, li) => (
+          <group key={`lily-${li}`} position={pad.pos} rotation={[0, pad.rot, 0]} scale={pad.scale}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <circleGeometry args={[1, 14, 0, Math.PI * 1.84]} />
+              <meshStandardMaterial color="#3AA14A" roughness={0.68} />
+            </mesh>
+            {pad.hasFlower && (
+              <mesh position={[0.15, 0.14, 0.1]}>
+                <dodecahedronGeometry args={[0.28, 0]} />
+                <meshStandardMaterial color="#F79BB9" roughness={0.5} />
+              </mesh>
+            )}
+          </group>
+        ))}
+      </group>
+
+      {/* Secondary Background Woodland Footbridge (Vista Depth) */}
+      <group position={sideBridge.pos} rotation={[0, sideBridge.rotY, 0]} scale={0.82}>
+        {bridgeParts.planks.map((plank, idx) => (
+          <mesh key={`sb-plank-${idx}`} position={[0, plank.y - 0.04, plank.z]} rotation={[-plank.pitch, 0, 0]} castShadow>
+            <boxGeometry args={[3.4, 0.11, 0.41]} />
+            <meshStandardMaterial map={textures.woodPlankMap} color="#A66D42" roughness={0.84} />
+          </mesh>
+        ))}
+        {[-1.68, 1.68].map((rx, si) => (
+          <group key={`sb-side-${si}`} position={[rx, 0, 0]}>
+            {bridgeParts.railSegments.map((seg, gi) => (
+              <mesh key={gi} position={[0, seg.y + 0.85, seg.z]} rotation={[-seg.pitch, 0, 0]} castShadow>
+                <boxGeometry args={[0.14, 0.12, seg.len]} />
+                <meshStandardMaterial map={textures.woodPlankMap} color="#8D562E" roughness={0.84} />
+              </mesh>
+            ))}
+            {bridgeParts.posts.map((post, pi) => (
+              <mesh key={pi} position={[0, post.y + 0.46, post.z]} castShadow>
+                <boxGeometry args={[0.2, 1.05, 0.2]} />
+                <meshStandardMaterial map={textures.woodPlankMap} color="#6D3D1E" roughness={0.88} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+      </group>
       {longStreamStones.map((stone, idx) => (
         <mesh
           key={`long-stream-stone-${idx}`}
@@ -474,7 +545,7 @@ export function VillageTerrain({
           </group>
         ))}
 
-        {/* Curved Wooden Bridge Planks */}
+        {/* Curved Wooden Bridge Planks with Natural Wood Grain */}
         {bridgeParts.planks.map((plank, idx) => (
           <mesh
             key={`plank-${idx}`}
@@ -484,7 +555,7 @@ export function VillageTerrain({
             receiveShadow
           >
             <boxGeometry args={[4.75, 0.11, 0.41]} />
-            <meshStandardMaterial color={plank.color} roughness={0.82} />
+            <meshStandardMaterial map={textures.woodPlankMap} color={plank.color} roughness={0.82} />
           </mesh>
         ))}
 
@@ -495,15 +566,15 @@ export function VillageTerrain({
               <group key={segIdx}>
                 <mesh position={[0, seg.y - 0.16, seg.z]} rotation={[-seg.pitch, 0, 0]} castShadow>
                   <boxGeometry args={[0.24, 0.28, seg.len]} />
-                  <meshStandardMaterial color="#7B4622" roughness={0.85} />
+                  <meshStandardMaterial map={textures.woodPlankMap} color="#7B4622" roughness={0.85} />
                 </mesh>
                 <mesh position={[0, seg.y + 0.98, seg.z]} rotation={[-seg.pitch, 0, 0]} castShadow>
                   <boxGeometry args={[0.16, 0.13, seg.len]} />
-                  <meshStandardMaterial color="#9F6034" roughness={0.82} />
+                  <meshStandardMaterial map={textures.woodPlankMap} color="#9F6034" roughness={0.82} />
                 </mesh>
                 <mesh position={[0, seg.y + 0.56, seg.z]} rotation={[-seg.pitch, 0, 0]} castShadow>
                   <boxGeometry args={[0.12, 0.1, seg.len]} />
-                  <meshStandardMaterial color="#8D5229" roughness={0.84} />
+                  <meshStandardMaterial map={textures.woodPlankMap} color="#8D5229" roughness={0.84} />
                 </mesh>
               </group>
             ))}
@@ -512,7 +583,7 @@ export function VillageTerrain({
               <group key={`post-${pi}`} position={[0, post.y, post.z]}>
                 <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
                   <boxGeometry args={[0.24, 1.24, 0.24]} />
-                  <meshStandardMaterial color="#6D3D1E" roughness={0.88} />
+                  <meshStandardMaterial map={textures.woodPlankMap} color="#6D3D1E" roughness={0.88} />
                 </mesh>
                 <mesh position={[0, 1.18, 0]} castShadow>
                   <boxGeometry args={[0.28, 0.08, 0.28]} />

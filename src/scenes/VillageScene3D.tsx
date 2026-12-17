@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { TRAIL_CURVE } from '../data/world3d';
+import { DESTINATIONS_3D, TRAIL_CURVE } from '../data/world3d';
 import type { LocationId, VillageLocation } from '../data/houses';
 import type { EnvironmentLighting, WeatherCondition } from '../utils/timePhase';
 import { VillageTerrain } from './VillageTerrain';
@@ -109,23 +109,57 @@ function ScrollCameraRig({
 
     const desktopTrailX = charPoint.x * 0.55 + lookAhead.x * 0.45;
     const portraitTrailX = charPoint.x * 1.38;
-    const trailCamX = isNarrow
+    let trailCamX = isNarrow
       ? THREE.MathUtils.lerp(desktopTrailX, portraitTrailX, narrowFactor)
       : desktopTrailX;
-    const trailCamY = isShortLandscape
+    let trailCamY = isShortLandscape
       ? 5.2
       : THREE.MathUtils.lerp(6.1, 5.3, narrowFactor);
-    const trailCamZ =
+    let trailCamZ =
       charPoint.z +
       (isShortLandscape ? 11.8 : THREE.MathUtils.lerp(11.4, 18.8, narrowFactor));
 
-    const trailLookX = trailCamX;
-    const trailLookY = THREE.MathUtils.lerp(1.65, 1.9, narrowFactor);
-    const trailLookZ = charPoint.z - 5.0;
+    let trailLookX = trailCamX;
+    let trailLookY = THREE.MathUtils.lerp(1.65, 1.9, narrowFactor);
+    let trailLookZ = charPoint.z - 5.0;
+
+    // Cinematic All-House Follow-Camera: smoothly pan toward each cottage's lit porch as Dhyana approaches or stops
+    let houseFocusWeight = 0;
+    let bestHousePos: [number, number, number] | null = null;
+    for (const dest of Object.values(DESTINATIONS_3D)) {
+      const dist = Math.abs(t - dest.scrollT);
+      if (dist < 0.075) {
+        const w = 1 - dist / 0.075;
+        const smoothW = w * w * (3 - 2 * w);
+        if (smoothW > houseFocusWeight) {
+          houseFocusWeight = smoothW;
+          bestHousePos = dest.buildingPos;
+        }
+      }
+    }
+
+    if (bestHousePos && houseFocusWeight > 0.01) {
+      const houseSideSign = bestHousePos[0] >= 0 ? 1 : -1;
+      const sideFactor = 1 - narrowFactor * 0.6;
+      // Gently swing camera toward the opposite trail bank to reveal Dhyana's car AND the full 3D cottage
+      trailCamX += -houseSideSign * 3.15 * houseFocusWeight * sideFactor;
+      trailCamY -= 0.72 * houseFocusWeight * (1 - narrowFactor * 0.5);
+      trailCamZ += 0.9 * houseFocusWeight;
+
+      const houseFocalX = THREE.MathUtils.lerp(charPoint.x, bestHousePos[0] * 0.72, 0.56);
+      const houseFocalZ = THREE.MathUtils.lerp(charPoint.z - 3.6, bestHousePos[2], 0.45);
+      trailLookX = THREE.MathUtils.lerp(trailLookX, houseFocalX, houseFocusWeight);
+      trailLookY = THREE.MathUtils.lerp(trailLookY, 2.25, houseFocusWeight * 0.75);
+      trailLookZ = THREE.MathUtils.lerp(trailLookZ, houseFocalZ, houseFocusWeight);
+    }
+
+    // Subtle living woodland camera drift when idling
+    const breathSwayX = reducedMotion ? 0 : Math.sin(state.clock.getElapsedTime() * 0.45) * 0.14;
+    const breathSwayY = reducedMotion ? 0 : Math.cos(state.clock.getElapsedTime() * 0.65) * 0.07;
 
     const desiredPos = new THREE.Vector3(
-      THREE.MathUtils.lerp(openCamX, trailCamX, smoothBlend),
-      THREE.MathUtils.lerp(openCamY, trailCamY, smoothBlend),
+      THREE.MathUtils.lerp(openCamX, trailCamX, smoothBlend) + breathSwayX * 0.5,
+      THREE.MathUtils.lerp(openCamY, trailCamY, smoothBlend) + breathSwayY,
       THREE.MathUtils.lerp(openCamZ, trailCamZ, smoothBlend)
     );
     const desiredLook = new THREE.Vector3(

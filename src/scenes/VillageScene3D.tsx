@@ -301,15 +301,6 @@ export function VillageScene3D({
     lighting.phase !== 'night' &&
     lighting.phase !== 'evening';
 
-  const sunbeamOpacity =
-    lighting.phase === 'night' || lighting.phase === 'evening'
-      ? 0
-      : weatherCondition === 'rain' || weatherCondition === 'thunderstorm'
-        ? 0.015
-        : lighting.phase === 'sunrise' || lighting.phase === 'sunset'
-          ? 0.085
-          : 0.065;
-
     const aspectRatio = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.5;
     const initialFov = aspectRatio < 1.0 ? 64 : 44;
 
@@ -376,7 +367,6 @@ export function VillageScene3D({
           windSpeedKmh={windSpeedKmh}
           showButterflies={showButterflies}
           lanternGlow={lighting.lanternGlow}
-          sunbeamOpacity={sunbeamOpacity}
           collectedStars={collectedStars}
           onCollectStar={onCollectStar}
           onCuteChirp={onCuteChirp}

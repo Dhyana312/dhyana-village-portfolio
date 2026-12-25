@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
+import { NaturalFlower3D, type BotanicalVariety } from './NaturalFlower3D';
 
 /**
  * Dedicated Left-Side 3D Wooden Welcome Signboard in the opening scene.
@@ -60,15 +61,6 @@ export function WelcomeBoard3D({
             roughness={0.85}
           />
         </mesh>
-        {lanternGlow > 0.35 && (
-          <pointLight
-            color="#FFD275"
-            intensity={lanternGlow * 1.9}
-            distance={11}
-            decay={1.7}
-            position={[0, 3.6, 1.4]}
-          />
-        )}
 
         {/* Exact Welcome Heading & Subtext */}
         <Text
@@ -94,28 +86,11 @@ export function WelcomeBoard3D({
           Follow the trail and discover my journey.
         </Text>
 
-        {/* Climbing Green Vines & Flowers on Frame */}
-        <mesh position={[-2.05, 3.7, 0.18]} castShadow>
-          <dodecahedronGeometry args={[0.32, 0]} />
-          <meshStandardMaterial color="#21833C" />
-        </mesh>
-        <mesh position={[-1.6, 4.05, 0.18]} castShadow>
-          <dodecahedronGeometry args={[0.26, 0]} />
-          <meshStandardMaterial color="#36A852" />
-        </mesh>
-        <mesh position={[1.95, 3.85, 0.18]} castShadow>
-          <dodecahedronGeometry args={[0.28, 0]} />
-          <meshStandardMaterial color="#36A852" />
-        </mesh>
-        {/* Frame blossoms */}
-        <mesh position={[-1.95, 3.9, 0.35]}>
-          <sphereGeometry args={[0.16, 8, 8]} />
-          <meshStandardMaterial color="#E96B9A" />
-        </mesh>
-        <mesh position={[1.95, 4.0, 0.35]}>
-          <sphereGeometry args={[0.15, 8, 8]} />
-          <meshStandardMaterial color="#F4C542" />
-        </mesh>
+        {/* Climbing Woodland Foliage & Natural Blossoms on Signboard Frame */}
+        <NaturalFlower3D variety="ivy" position={[-2.05, 3.35, 0.22]} scale={0.95} rotY={0.2} tint="#3EA654" />
+        <NaturalFlower3D variety="ivy" position={[1.95, 3.45, 0.22]} scale={0.9} rotY={1.1} tint="#47B254" />
+        <NaturalFlower3D variety="tulip" position={[-1.95, 3.55, 0.28]} scale={0.72} rotY={0.4} />
+        <NaturalFlower3D variety="daisy" position={[1.95, 3.65, 0.28]} scale={0.7} rotY={0.8} />
 
         {/* Hanging Glowing Lanterns */}
         <group ref={lanternLeftRef} position={[-2.55, 3.95, 0.25]}>
@@ -160,20 +135,24 @@ export function WelcomeBoard3D({
           </mesh>
         </group>
 
-        {/* Flower Bed at Base of Board */}
-        {[-1.7, -0.9, -0.1, 0.7, 1.5].map((fx, fi) => (
-          <group key={fi} position={[fx, 0, 0.45]}>
-            <mesh position={[0, 0.2, 0]}>
-              <cylinderGeometry args={[0.04, 0.05, 0.4, 6]} />
-              <meshStandardMaterial color="#21833C" />
-            </mesh>
-            <mesh position={[0, 0.44, 0]} castShadow>
-              <dodecahedronGeometry args={[0.22, 0]} />
-              <meshStandardMaterial
-                color={['#E96B9A', '#F4C542', '#9463C7', '#F47745', '#FFF2D5'][fi]}
-              />
-            </mesh>
-          </group>
+        {/* Natural Multi-Variety Flower Bed at Base of Board */}
+        {(
+          [
+            { fx: -1.7, variety: 'tulip', rot: 0.2, tint: '#FFFFFF' },
+            { fx: -0.9, variety: 'daisy', rot: 0.9, tint: '#FFFFFF' },
+            { fx: -0.1, variety: 'lavender', rot: 1.4, tint: '#FFFFFF' },
+            { fx: 0.7, variety: 'wildflower', rot: 2.1, tint: '#FFFFFF' },
+            { fx: 1.5, variety: 'tulip', rot: 0.6, tint: '#FFF2B2' },
+          ] as { fx: number; variety: BotanicalVariety; rot: number; tint: string }[]
+        ).map((fl, fi) => (
+          <NaturalFlower3D
+            key={fi}
+            variety={fl.variety}
+            position={[fl.fx, 0, 0.45]}
+            scale={0.95}
+            rotY={fl.rot}
+            tint={fl.tint}
+          />
         ))}
       </group>
 
@@ -190,16 +169,26 @@ export function WelcomeBoard3D({
           <torusGeometry args={[2.8, 0.42, 8, 20, Math.PI]} />
           <meshStandardMaterial color="#21833C" roughness={0.85} />
         </mesh>
-        {/* Arch Blossoms */}
+        {/* Arch Wildflower Garland Clusters */}
         {[-2.5, -1.8, -0.9, 0, 0.9, 1.8, 2.5].map((ax, ai) => {
           const ay = 4.0 + Math.sqrt(Math.max(0, 2.8 * 2.8 - ax * ax));
+          const archVarieties: BotanicalVariety[] = [
+            'tulip',
+            'daisy',
+            'wildflower',
+            'lavender',
+            'tulip',
+            'daisy',
+            'wildflower',
+          ];
           return (
-            <mesh key={ai} position={[ax, ay, 0.35]} castShadow>
-              <sphereGeometry args={[0.28, 8, 8]} />
-              <meshStandardMaterial
-                color={['#E96B9A', '#F4C542', '#FFF2D5', '#9463C7', '#F47745', '#55B9D5', '#E96B9A'][ai]}
-              />
-            </mesh>
+            <NaturalFlower3D
+              key={ai}
+              variety={archVarieties[ai]}
+              position={[ax, ay - 0.18, 0.36]}
+              scale={0.88}
+              rotY={ai * 0.7}
+            />
           );
         })}
       </group>

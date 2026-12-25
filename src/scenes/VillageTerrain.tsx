@@ -14,6 +14,7 @@ import {
   getTerrainHeight,
 } from '../data/world3d';
 import { getWoodlandTextures } from './woodlandTextures';
+import { NaturalFlower3D, type BotanicalVariety } from './NaturalFlower3D';
 
 interface VillageTerrainProps {
   wetness?: number;
@@ -541,10 +542,26 @@ export function VillageTerrain({
               <meshStandardMaterial color="#3AA14A" roughness={0.68} />
             </mesh>
             {pad.hasFlower && (
-              <mesh position={[0.15, 0.14, 0.1]}>
-                <dodecahedronGeometry args={[0.28, 0]} />
-                <meshStandardMaterial color="#F79BB9" roughness={0.5} />
-              </mesh>
+              <group position={[0.15, 0.08, 0.1]}>
+                {[0, 1, 2, 3, 4, 5].map((pi) => {
+                  const a = (pi * Math.PI) / 3;
+                  return (
+                    <mesh
+                      key={pi}
+                      position={[Math.cos(a) * 0.16, 0.05, Math.sin(a) * 0.16]}
+                      rotation={[0.45 * Math.sin(a), -a, -0.45 * Math.cos(a)]}
+                      scale={[0.85, 0.45, 1.35]}
+                    >
+                      <sphereGeometry args={[0.12, 6, 6]} />
+                      <meshStandardMaterial color="#F79BB9" roughness={0.48} />
+                    </mesh>
+                  );
+                })}
+                <mesh position={[0, 0.09, 0]}>
+                  <cylinderGeometry args={[0.07, 0.08, 0.06, 8]} />
+                  <meshStandardMaterial color="#F4C542" roughness={0.45} />
+                </mesh>
+              </group>
             )}
           </group>
         ))}
@@ -608,25 +625,26 @@ export function VillageTerrain({
         position={[BRIDGE_INFO.pos.x, 0, BRIDGE_INFO.pos.z]}
         rotation={[0, BRIDGE_INFO.rotY, 0]}
       >
-        {bridgeCornerFlowers.map((fl, idx) => (
-          <group key={`bank-flower-${idx}`} position={[fl.pos[0], 0.14, fl.pos[2]]}>
-            <mesh position={[0, 0.04, 0]} scale={[1.2, 0.55, 1.2]} castShadow>
-              <sphereGeometry args={[0.48, 10, 8]} />
-              <meshStandardMaterial color="#2D8A3E" roughness={0.85} />
-            </mesh>
-            {[
-              [-0.18, 0.28, 0.12],
-              [0.16, 0.3, -0.1],
-              [0.02, 0.34, 0.2],
-              [-0.08, 0.26, -0.18],
-            ].map(([fx, fy, fz], fi) => (
-              <mesh key={fi} position={[fx, fy, fz]}>
-                <sphereGeometry args={[0.11, 7, 7]} />
-                <meshStandardMaterial color={fl.color} roughness={0.65} />
-              </mesh>
-            ))}
-          </group>
-        ))}
+        {bridgeCornerFlowers.map((fl, idx) => {
+          const bankVarieties: BotanicalVariety[] = ['tulip', 'daisy', 'lavender', 'wildflower'];
+          return (
+            <group key={`bank-flower-${idx}`} position={[fl.pos[0], 0.08, fl.pos[2]]}>
+              <NaturalFlower3D variety="ivy" scale={[1.15, 0.85, 1.15]} rotY={idx * 0.9} tint="#47A856" />
+              <NaturalFlower3D
+                variety={bankVarieties[idx % bankVarieties.length]}
+                position={[-0.22, 0.02, 0.12]}
+                scale={0.85}
+                rotY={idx * 0.7}
+              />
+              <NaturalFlower3D
+                variety={bankVarieties[(idx + 1) % bankVarieties.length]}
+                position={[0.2, 0.02, -0.14]}
+                scale={0.78}
+                rotY={idx * 1.4}
+              />
+            </group>
+          );
+        })}
 
         {/* Curved Wooden Bridge Planks with Natural Wood Grain */}
         {bridgeParts.planks.map((plank, idx) => (
@@ -686,16 +704,6 @@ export function VillageTerrain({
             ))}
           </group>
         ))}
-
-        {lanternGlow > 0.35 && (
-          <pointLight
-            color="#FFCA63"
-            intensity={lanternGlow * 3.0}
-            distance={14}
-            decay={1.6}
-            position={[0, 2.5, 0]}
-          />
-        )}
       </group>
 
       {/* Ponds with realistic translucent reflective water over deep pond bed */}

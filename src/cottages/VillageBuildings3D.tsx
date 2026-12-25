@@ -5,6 +5,7 @@ import { Html, Text } from '@react-three/drei';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { DESTINATIONS_3D } from '../data/world3d';
 import { getWoodlandTextures } from '../scenes/woodlandTextures';
+import { NaturalFlower3D, type BotanicalVariety } from '../scenes/NaturalFlower3D';
 
 interface VillageBuildings3DProps {
   nearbyId: LocationId | null;
@@ -203,24 +204,7 @@ function BuildingShell({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Selected / Nearby Cottage Subtle Golden Ground Highlight */}
-      {(isNearby || isActive || hovered) && (
-        <group position={[0, 0.08, 3.6]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.38, 1.82, 28]} />
-            <meshBasicMaterial
-              color={isActive ? '#F4A261' : '#F4C542'}
-              transparent
-              opacity={0.92}
-            />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-            <circleGeometry args={[1.38, 24]} />
-            <meshBasicMaterial color="#FFE79E" transparent opacity={0.18} />
-          </mesh>
-        </group>
-      )}
-
+      {/* Subtle Signboard Warmth Highlight When Nearby / Selected (no circular ground spotlights) */}
       {/* Terraced Stone-Boulder Plinth & Grassy Top Base (matching Photo 1) */}
       <mesh position={[0, 0.26, 0]} castShadow receiveShadow>
         <boxGeometry args={[5.15, 0.52, 4.35]} />
@@ -353,31 +337,26 @@ function BuildingShell({
           <coneGeometry args={[0.15, 0.1, 6]} />
           <meshStandardMaterial color="#493323" />
         </mesh>
-        <pointLight
-          color="#FFC85C"
-          intensity={Math.max(isNearby || isActive ? 2.4 : 1.25, lanternGlow * 3.2)}
-          distance={13}
-          decay={1.65}
-          position={[0, -0.6, 0.15]}
-        />
       </group>
 
-      {/* Lush Climbing Woodland Ivy & Wildflowers on Cottage Corners */}
-      {[
-        [-2.25, 1.35, 1.88, '#2D8A3E', '#E96B9A'],
-        [-2.22, 2.25, 1.72, '#3BA44A', '#F4C542'],
-        [2.25, 1.45, 1.84, '#2D8A3E', '#9463C7'],
-        [2.22, 2.4, 1.65, '#47B254', '#FFF2D5'],
-      ].map(([vx, vy, vz, leafCol, bloomCol], vi) => (
-        <group key={`vine-${vi}`} position={[vx as number, vy as number, vz as number]}>
-          <mesh castShadow>
-            <dodecahedronGeometry args={[0.34, 1]} />
-            <meshStandardMaterial color={leafCol as string} roughness={0.86} />
-          </mesh>
-          <mesh position={[0, 0.16, 0.22]}>
-            <sphereGeometry args={[0.11, 8, 8]} />
-            <meshStandardMaterial color={bloomCol as string} roughness={0.65} />
-          </mesh>
+      {/* Lush Climbing Woodland Ivy & Natural Wildflowers on Cottage Corners */}
+      {(
+        [
+          { vx: -2.25, vy: 1.05, vz: 1.9, variety: 'tulip', tint: '#FFFFFF' },
+          { vx: -2.22, vy: 1.95, vz: 1.74, variety: 'daisy', tint: '#FFFFFF' },
+          { vx: 2.25, vy: 1.15, vz: 1.86, variety: 'lavender', tint: '#FFFFFF' },
+          { vx: 2.22, vy: 2.1, vz: 1.68, variety: 'wildflower', tint: '#FFFFFF' },
+        ] as { vx: number; vy: number; vz: number; variety: BotanicalVariety; tint: string }[]
+      ).map(({ vx, vy, vz, variety, tint }, vi) => (
+        <group key={`vine-${vi}`} position={[vx, vy, vz]}>
+          <NaturalFlower3D variety="ivy" scale={0.78} rotY={vi * 0.9} tint="#3CA44E" />
+          <NaturalFlower3D
+            variety={variety}
+            position={[0, 0.12, 0.12]}
+            scale={0.68}
+            rotY={vi * 1.1}
+            tint={tint}
+          />
         </group>
       ))}
 
@@ -526,15 +505,6 @@ function BuildingShell({
             emissiveIntensity={Math.max(0.25, lanternGlow * 1.4)}
           />
         </mesh>
-        {lanternGlow > 0.35 && (
-          <pointLight
-            color="#FFD479"
-            intensity={lanternGlow * 1.6}
-            distance={8.5}
-            decay={1.8}
-            position={[0, 2.2, 0.85]}
-          />
-        )}
         <mesh position={[0, 1.8, 0.08]}>
           <boxGeometry args={[2.52, 0.64, 0.06]} />
           <meshStandardMaterial
@@ -945,25 +915,30 @@ export function VillageBuildings3D({
           <sphereGeometry args={[0.85, 12, 12]} />
           <meshStandardMaterial color="#55B9D5" transparent opacity={0.75} roughness={0.15} />
         </mesh>
-        {/* 7 Collectible Colourful Skill Plants in Front Garden */}
-        {[
-          { x: -3.2, z: 3.1, color: '#F4C542' },
-          { x: -2.2, z: 3.7, color: '#E96B9A' },
-          { x: -1.3, z: 4.1, color: '#55B9D5' },
-          { x: 1.4, z: 4.0, color: '#9463C7' },
-          { x: 2.3, z: 3.5, color: '#F47745' },
-          { x: 3.2, z: 2.8, color: '#36A852' },
-          { x: -3.3, z: 1.9, color: '#FFF2D5' },
-        ].map((pl, pi) => (
+        {/* 7 Natural Potted Skill Flowers in Front Garden */}
+        {(
+          [
+            { x: -3.2, z: 3.1, variety: 'daisy', tint: '#FFFFFF' },
+            { x: -2.2, z: 3.7, variety: 'tulip', tint: '#FFFFFF' },
+            { x: -1.3, z: 4.1, variety: 'lavender', tint: '#FFFFFF' },
+            { x: 1.4, z: 4.0, variety: 'wildflower', tint: '#FFFFFF' },
+            { x: 2.3, z: 3.5, variety: 'tulip', tint: '#FFE0B5' },
+            { x: 3.2, z: 2.8, variety: 'lavender', tint: '#FFFFFF' },
+            { x: -3.3, z: 1.9, variety: 'daisy', tint: '#FFF6D8' },
+          ] as { x: number; z: number; variety: BotanicalVariety; tint: string }[]
+        ).map((pl, pi) => (
           <group key={pi} position={[pl.x, 0, pl.z]}>
             <mesh position={[0, 0.25, 0]} castShadow>
               <cylinderGeometry args={[0.28, 0.2, 0.5, 8]} />
               <meshStandardMaterial color="#8B542F" />
             </mesh>
-            <mesh position={[0, 0.65, 0]} castShadow>
-              <dodecahedronGeometry args={[0.32, 0]} />
-              <meshStandardMaterial color={pl.color} />
-            </mesh>
+            <NaturalFlower3D
+              variety={pl.variety}
+              position={[0, 0.45, 0]}
+              scale={0.85}
+              rotY={pi * 0.85}
+              tint={pl.tint}
+            />
           </group>
         ))}
       </BuildingShell>

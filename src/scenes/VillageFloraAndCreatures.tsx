@@ -4,15 +4,17 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToRiver, distanceToTrail, getTerrainHeight } from '../data/world3d';
 import { getWoodlandTextures } from './woodlandTextures';
+import { NaturalFlower3D } from './NaturalFlower3D';
 
-const FLOWER_PALETTE = [
-  '#F29AB2', // Soft rose campion
-  '#F4CE5C', // Meadow buttercup
-  '#F09A6A', // Delicate poppy
-  '#B69CE8', // Woodland harebell
-  '#9CD9EC', // Forget-me-not
-  '#FFFDF6', // Oxeye daisy
+const FLOWER_VARIETY_TINTS = [
+  '#FFFFFF', // Pure petal tone
+  '#FFF7E6', // Warm cream sunlit tint
+  '#FFEBF2', // Soft blush tint
+  '#F5EEFF', // Cool twilight lavender tint
+  '#FFF0E0', // Peach meadow warmth
 ];
+
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 /**
  * Merges crossed upright + tilted quad cards into one lightweight 3D botanical geometry
@@ -121,9 +123,12 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
   const leafCanopyGeo = useMemo(() => createBotanicalClusterGeometry(1.75, 1.55, true), []);
   const shrubClusterGeo = useMemo(() => createBotanicalClusterGeometry(1.45, 1.15, false), []);
   const grassClusterGeo = useMemo(() => createBotanicalClusterGeometry(0.95, 0.72, false), []);
-  const flowerClusterGeo = useMemo(() => createBotanicalClusterGeometry(0.76, 0.76, false), []);
+  const flowerClusterGeo = useMemo(() => createBotanicalClusterGeometry(0.76, 0.82, false), []);
 
-  const flowerHeadsRef = useRef<THREE.InstancedMesh>(null);
+  const daisyRef = useRef<THREE.InstancedMesh>(null);
+  const tulipRef = useRef<THREE.InstancedMesh>(null);
+  const lavenderRef = useRef<THREE.InstancedMesh>(null);
+  const wildflowerRef = useRef<THREE.InstancedMesh>(null);
   const grassRef = useRef<THREE.InstancedMesh>(null);
   const bushRef = useRef<THREE.InstancedMesh>(null);
   const oakTrunksRef = useRef<THREE.InstancedMesh>(null);
@@ -133,53 +138,74 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
   const pineTiersRef = useRef<THREE.InstancedMesh>(null);
   const petalsRef = useRef<THREE.InstancedMesh>(null);
 
-  const { flowers, grassSpots, bushes, oaks, pines, petals } = useMemo(() => {
-    const fl: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
-    const gr: { x: number; y: number; z: number; scale: number; rot: number }[] = [];
-    const bs: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
-    const oakList: {
-      x: number;
-      y: number;
-      z: number;
-      heightScale: number;
-      widthScale: number;
-      rotY: number;
-      paletteIdx: number;
-      variant: number;
-    }[] = [];
-    const pineList: {
-      x: number;
-      y: number;
-      z: number;
-      heightScale: number;
-      widthScale: number;
-      color: THREE.Color;
-    }[] = [];
+  const { daisies, tulips, lavenders, wildflowers, grassSpots, bushes, oaks, pines, petals } =
+    useMemo(() => {
+      type MeadowFlowerSpot = {
+        x: number;
+        y: number;
+        z: number;
+        scale: number;
+        rot: number;
+        color: THREE.Color;
+      };
+      const daisyList: MeadowFlowerSpot[] = [];
+      const tulipList: MeadowFlowerSpot[] = [];
+      const lavenderList: MeadowFlowerSpot[] = [];
+      const wildList: MeadowFlowerSpot[] = [];
+      const gr: { x: number; y: number; z: number; scale: number; rot: number }[] = [];
+      const bs: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+      const oakList: {
+        x: number;
+        y: number;
+        z: number;
+        heightScale: number;
+        widthScale: number;
+        rotY: number;
+        paletteIdx: number;
+        variant: number;
+      }[] = [];
+      const pineList: {
+        x: number;
+        y: number;
+        z: number;
+        heightScale: number;
+        widthScale: number;
+        color: THREE.Color;
+      }[] = [];
 
-    const rand = (seed: number) => {
-      const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-      return s - Math.floor(s);
-    };
+      const rand = (seed: number) => {
+        const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return s - Math.floor(s);
+      };
 
-    // Place 460 colourful flowers evenly from entrance (+48) all the way past Connect Station (-108)
-    let attempts = 0;
-    while (fl.length < 460 && attempts < 3600) {
-      attempts++;
-      const x = (rand(attempts * 1.1) - 0.5) * 60;
-      const z = 48 - rand(attempts * 2.3) * 156;
-      if (distanceToTrail(x, z) < 2.85) continue;
-      if (distanceToRiver(x, z) < 4.7) continue;
-      if (!isClearOfBuildings(x, z, 5.2)) continue;
-      const y = getTerrainHeight(x, z);
-      const colorHex = FLOWER_PALETTE[Math.floor(rand(attempts * 3.7) * FLOWER_PALETTE.length)];
-      fl.push({
-        x,
-        y,
-        z,
-        scale: 0.78 + rand(attempts * 4.9) * 0.68,
-        color: new THREE.Color(colorHex),
-      });
-    }
+      // Place 460 multi-variety natural wildflowers (daisies, tulips, lavender, mixed meadow blooms)
+      let attempts = 0;
+      let totalFl = 0;
+      while (totalFl < 460 && attempts < 3800) {
+        attempts++;
+        const x = (rand(attempts * 1.1) - 0.5) * 60;
+        const z = 48 - rand(attempts * 2.3) * 156;
+        if (distanceToTrail(x, z) < 2.85) continue;
+        if (distanceToRiver(x, z) < 4.7) continue;
+        if (!isClearOfBuildings(x, z, 5.2)) continue;
+        const y = getTerrainHeight(x, z);
+        const variety = totalFl % 4;
+        const tintHex =
+          FLOWER_VARIETY_TINTS[Math.floor(rand(attempts * 3.7) * FLOWER_VARIETY_TINTS.length)];
+        const entry: MeadowFlowerSpot = {
+          x,
+          y,
+          z,
+          scale: (variety === 2 ? 0.92 : 0.78) + rand(attempts * 4.9) * 0.58,
+          rot: rand(attempts * 5.7) * Math.PI * 2,
+          color: new THREE.Color(tintHex),
+        };
+        if (variety === 0) daisyList.push(entry);
+        else if (variety === 1) tulipList.push(entry);
+        else if (variety === 2) lavenderList.push(entry);
+        else wildList.push(entry);
+        totalFl++;
+      }
 
     // Place 320 grass tufts throughout the valley & hills
     attempts = 0;
@@ -289,24 +315,47 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       color: new THREE.Color(i % 3 === 0 ? '#F4C542' : i % 2 === 0 ? '#E96B9A' : '#FFF2D5'),
     }));
 
-    return { flowers: fl, grassSpots: gr, bushes: bs, oaks: oakList, pines: pineList, petals: pt };
-  }, []);
+      return {
+        daisies: daisyList,
+        tulips: tulipList,
+        lavenders: lavenderList,
+        wildflowers: wildList,
+        grassSpots: gr,
+        bushes: bs,
+        oaks: oakList,
+        pines: pineList,
+        petals: pt,
+      };
+    }, []);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
+    const branchDir = new THREE.Vector3();
 
-    if (flowerHeadsRef.current) {
-      flowers.forEach((f, i) => {
-        dummy.position.set(f.x, f.y + 0.34 * f.scale, f.z);
-        dummy.rotation.set(0, (i * 0.9) % Math.PI, 0);
-        dummy.scale.setScalar(f.scale);
+    const flowerSets: [
+      THREE.InstancedMesh | null,
+      { x: number; y: number; z: number; scale: number; rot: number; color: THREE.Color }[],
+      number,
+    ][] = [
+      [daisyRef.current, daisies, 0.95],
+      [tulipRef.current, tulips, 1.05],
+      [lavenderRef.current, lavenders, 1.18],
+      [wildflowerRef.current, wildflowers, 1.0],
+    ];
+    for (const [mesh, list, heightFactor] of flowerSets) {
+      if (!mesh) continue;
+      for (let i = 0; i < list.length; i++) {
+        const f = list[i];
+        dummy.position.set(f.x, f.y + 0.36 * f.scale * heightFactor, f.z);
+        dummy.rotation.set(0, f.rot, 0);
+        dummy.scale.set(f.scale, f.scale * heightFactor, f.scale);
         dummy.updateMatrix();
-        flowerHeadsRef.current!.setMatrixAt(i, dummy.matrix);
-        flowerHeadsRef.current!.setColorAt(i, f.color);
-      });
-      flowerHeadsRef.current.instanceMatrix.needsUpdate = true;
-      if (flowerHeadsRef.current.instanceColor) flowerHeadsRef.current.instanceColor.needsUpdate = true;
-      flowerHeadsRef.current.computeBoundingSphere();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, f.color);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
     }
 
     if (grassRef.current) {
@@ -338,67 +387,63 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
     // Individual Branching Trees: varied height/width, distinct forked branches & self-contained leaf clusters
     if (oakTrunksRef.current && oakBranchesRef.current && oakCanopyRef.current) {
       const canopyShades = [
-        ['#66A156', '#7CB564', '#92C772', '#A6D684', '#74AE60'],
-        ['#58924A', '#6FA959', '#87BE6A', '#9ACE7B', '#67A054'],
-        ['#70AA5C', '#86C06D', '#9CD27E', '#B0DC8E', '#7AB465'],
-      ];
-      const puffVariants: [number, number, number, number][][] = [
-        [
-          [0, 3.65, 0, 1.05],
-          [-0.78, 3.02, 0.38, 0.88],
-          [0.78, 3.08, -0.34, 0.9],
-          [0.2, 3.16, 0.74, 0.84],
-          [-0.22, 3.18, -0.72, 0.82],
-        ],
-        [
-          [0.08, 3.9, -0.05, 0.98],
-          [-0.7, 3.15, 0.32, 0.84],
-          [0.74, 3.22, -0.28, 0.86],
-          [0.18, 2.95, 0.68, 0.8],
-          [-0.2, 3.45, -0.66, 0.82],
-        ],
-        [
-          [-0.06, 3.48, 0.04, 1.12],
-          [-0.84, 2.92, 0.34, 0.88],
-          [0.82, 2.98, -0.36, 0.86],
-          [0.22, 3.05, 0.76, 0.84],
-          [-0.2, 3.08, -0.74, 0.8],
-        ],
+        ['#629E52', '#74AE5F', '#86BE6D', '#98CE7D', '#6CA65A', '#7FB667'],
+        ['#568F48', '#68A256', '#7CB564', '#8EC775', '#619A51', '#73AD5E'],
+        ['#6AA558', '#7DB967', '#90CB77', '#A2D888', '#75AF61', '#87C16F'],
       ];
 
       oaks.forEach((oak, i) => {
         const hs = oak.heightScale;
         const ws = oak.widthScale;
-        dummy.position.set(oak.x, oak.y + 1.25 * hs, oak.z);
+        // Complete trunk rising all the way up inside the central leaf crown (0 -> 3.3*hs)
+        dummy.position.set(oak.x, oak.y + 1.65 * hs, oak.z);
         dummy.rotation.set(0, oak.rotY, 0);
         dummy.scale.set(ws, hs, ws);
         dummy.updateMatrix();
         oakTrunksRef.current!.setMatrixAt(i, dummy.matrix);
 
-        // 3 spreading branches directly beneath canopy clusters
-        for (let bi = 0; bi < 3; bi++) {
-          const ang = oak.rotY + bi * ((Math.PI * 2) / 3);
-          const bx = oak.x + Math.cos(ang) * 0.42 * ws;
-          const bz = oak.z + Math.sin(ang) * 0.42 * ws;
-          dummy.position.set(bx, oak.y + 2.35 * hs, bz);
-          dummy.rotation.set(Math.sin(ang) * 0.62, ang, -Math.cos(ang) * 0.62);
-          dummy.scale.set(ws, hs, ws);
+        // 4 properly oriented radial branches (Quaternion-aligned, zero Euler twist)
+        const branchSpecs: { x: number; y: number; z: number; scale: number }[] = [
+          { x: 0, y: 3.15, z: 0, scale: 1.06 },
+          { x: 0.05, y: 3.95, z: -0.04, scale: 0.96 },
+        ];
+        const variantSpin = oak.variant * 0.42;
+        for (let bi = 0; bi < 4; bi++) {
+          const ang = oak.rotY + variantSpin + bi * (Math.PI * 0.5);
+          const tipDx = Math.cos(ang) * 0.96 * ws;
+          const tipDy = 1.12 * hs;
+          const tipDz = Math.sin(ang) * 0.96 * ws;
+          const startY = oak.y + 2.02 * hs;
+
+          branchDir.set(tipDx, tipDy, tipDz).normalize();
+          const len = Math.hypot(tipDx, tipDy, tipDz);
+          dummy.position.set(oak.x + tipDx * 0.5, startY + tipDy * 0.5, oak.z + tipDz * 0.5);
+          dummy.quaternion.setFromUnitVectors(UP_AXIS, branchDir);
+          dummy.scale.set(ws, len / 1.55, ws);
           dummy.updateMatrix();
-          oakBranchesRef.current!.setMatrixAt(i * 3 + bi, dummy.matrix);
+          oakBranchesRef.current!.setMatrixAt(i * 4 + bi, dummy.matrix);
+
+          // Record exact canopy tip coordinate in tree-local scaled space so foliage sits firmly on limb end
+          const localAngle = variantSpin + bi * (Math.PI * 0.5);
+          branchSpecs.push({
+            x: Math.cos(localAngle) * 0.88,
+            y: 3.05 + (bi % 2 === 0 ? 0.16 : -0.04),
+            z: Math.sin(localAngle) * 0.88,
+            scale: 0.84 + ((i + bi) % 3) * 0.05,
+          });
         }
 
         const palette = canopyShades[oak.paletteIdx];
-        const offsets = puffVariants[oak.variant];
-        offsets.forEach(([ox, oy, oz, rScale], pi) => {
+        branchSpecs.forEach((spec, pi) => {
           const cos = Math.cos(oak.rotY);
           const sin = Math.sin(oak.rotY);
-          const wx = oak.x + (ox * cos - oz * sin) * ws;
-          const wz = oak.z + (ox * sin + oz * cos) * ws;
-          dummy.position.set(wx, oak.y + oy * hs, wz);
-          dummy.rotation.set(pi % 2 === 0 ? 0.14 : -0.14, oak.rotY + pi * 0.72, 0);
-          dummy.scale.set(ws * rScale, hs * rScale * 0.9, ws * rScale);
+          const wx = oak.x + (spec.x * cos - spec.z * sin) * ws;
+          const wz = oak.z + (spec.x * sin + spec.z * cos) * ws;
+          dummy.position.set(wx, oak.y + spec.y * hs, wz);
+          dummy.rotation.set(pi % 2 === 0 ? 0.12 : -0.12, oak.rotY + pi * 0.72, 0);
+          dummy.scale.set(ws * spec.scale, hs * spec.scale * 0.92, ws * spec.scale);
           dummy.updateMatrix();
-          const idx = i * 5 + pi;
+          const idx = i * 6 + pi;
           oakCanopyRef.current!.setMatrixAt(idx, dummy.matrix);
           oakCanopyRef.current!.setColorAt(idx, new THREE.Color(palette[pi]));
         });
@@ -413,12 +458,12 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       oakCanopyRef.current.computeBoundingSphere();
     }
 
-    // Slender Individual Countryside Poplar / Birch Trees with Distinct Crown Profiles
+    // Complete Slender Countryside Poplar / Birch Trees (continuous trunk + 5 overlapping crown tiers)
     if (pineTrunksRef.current && pineTiersRef.current) {
       pines.forEach((pine, i) => {
         const hs = pine.heightScale;
         const ws = pine.widthScale;
-        dummy.position.set(pine.x, pine.y + 1.35 * hs, pine.z);
+        dummy.position.set(pine.x, pine.y + 2.05 * hs, pine.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(ws, hs, ws);
         dummy.updateMatrix();
@@ -426,9 +471,11 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
 
         const yaw = (i * 1.37) % (Math.PI * 2);
         const parts = [
-          { dx: 0, y: 2.55, dz: 0, sx: 0.92, sy: 0.88, sz: 0.92, shade: 0.98 },
-          { dx: 0.14, y: 3.55, dz: -0.1, sx: 0.76, sy: 0.9, sz: 0.76, shade: 1.06 },
-          { dx: -0.1, y: 4.48, dz: 0.08, sx: 0.56, sy: 0.82, sz: 0.56, shade: 1.14 },
+          { dx: 0.0, y: 2.18, dz: 0.0, sx: 1.04, sy: 0.96, sz: 1.04, shade: 0.94 },
+          { dx: 0.09, y: 2.82, dz: -0.07, sx: 0.95, sy: 0.94, sz: 0.95, shade: 1.0 },
+          { dx: -0.08, y: 3.44, dz: 0.06, sx: 0.84, sy: 0.9, sz: 0.84, shade: 1.06 },
+          { dx: 0.06, y: 4.02, dz: 0.04, sx: 0.68, sy: 0.84, sz: 0.68, shade: 1.11 },
+          { dx: 0.0, y: 4.52, dz: 0.0, sx: 0.5, sy: 0.74, sz: 0.5, shade: 1.16 },
         ];
         parts.forEach((part, ti) => {
           dummy.position.set(
@@ -436,14 +483,14 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
             pine.y + part.y * hs,
             pine.z + part.dz * ws
           );
-          dummy.rotation.set(0.08 * ti, yaw + ti * 0.85, 0);
+          dummy.rotation.set(0.06 * ti, yaw + ti * 0.78, 0);
           dummy.scale.set(ws * part.sx, hs * part.sy, ws * part.sz);
           dummy.updateMatrix();
-          const idx = i * 3 + ti;
+          const idx = i * 5 + ti;
           pineTiersRef.current!.setMatrixAt(idx, dummy.matrix);
           pineTiersRef.current!.setColorAt(
             idx,
-            new THREE.Color('#8BC473').lerp(pine.color, 0.25).multiplyScalar(part.shade)
+            new THREE.Color('#86BF6E').lerp(pine.color, 0.25).multiplyScalar(part.shade)
           );
         });
       });
@@ -460,7 +507,7 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
       if (petalsRef.current.instanceColor) petalsRef.current.instanceColor.needsUpdate = true;
     }
-  }, [flowers, grassSpots, bushes, oaks, pines, petals]);
+  }, [daisies, tulips, lavenders, wildflowers, grassSpots, bushes, oaks, pines, petals]);
 
   const petalDummy = useMemo(() => new THREE.Object3D(), []);
   useFrame(({ clock }) => {
@@ -489,25 +536,27 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
     if (pineTiersRef.current) {
       pineTiersRef.current.rotation.z = Math.cos(t * 1.0 * windRatio) * 0.003 * windRatio;
     }
-    if (flowerHeadsRef.current) {
-      flowerHeadsRef.current.position.x = Math.sin(t * 1.8 * windRatio) * 0.03 * windRatio;
-    }
+    const flowerSway = Math.sin(t * 1.8 * windRatio) * 0.025 * windRatio;
+    if (daisyRef.current) daisyRef.current.position.x = flowerSway;
+    if (tulipRef.current) tulipRef.current.position.x = flowerSway * 0.9;
+    if (lavenderRef.current) lavenderRef.current.position.x = -flowerSway * 0.85;
+    if (wildflowerRef.current) wildflowerRef.current.position.x = flowerSway;
   });
 
   return (
     <group>
-      {/* Natural Wildflower Sprigs (Crossed Alpha-Cutout Petals & Stems) */}
-      <instancedMesh
-        ref={flowerHeadsRef}
-        args={[flowerClusterGeo, undefined, flowers.length]}
-        frustumCulled={false}
-      >
-        <meshStandardMaterial
-          map={textures.wildflowerMap}
-          alphaTest={0.42}
-          side={THREE.DoubleSide}
-          roughness={0.78}
-        />
+      {/* Natural Multi-Variety Meadow Flowers: Daisies, Tulips, Lavender Spikes & Wildflowers */}
+      <instancedMesh ref={daisyRef} args={[flowerClusterGeo, undefined, daisies.length]} frustumCulled={false}>
+        <meshStandardMaterial map={textures.daisyFlowerMap} alphaTest={0.42} side={THREE.DoubleSide} roughness={0.76} />
+      </instancedMesh>
+      <instancedMesh ref={tulipRef} args={[flowerClusterGeo, undefined, tulips.length]} frustumCulled={false}>
+        <meshStandardMaterial map={textures.tulipFlowerMap} alphaTest={0.42} side={THREE.DoubleSide} roughness={0.74} />
+      </instancedMesh>
+      <instancedMesh ref={lavenderRef} args={[flowerClusterGeo, undefined, lavenders.length]} frustumCulled={false}>
+        <meshStandardMaterial map={textures.lavenderFlowerMap} alphaTest={0.42} side={THREE.DoubleSide} roughness={0.78} />
+      </instancedMesh>
+      <instancedMesh ref={wildflowerRef} args={[flowerClusterGeo, undefined, wildflowers.length]} frustumCulled={false}>
+        <meshStandardMaterial map={textures.wildflowerMap} alphaTest={0.42} side={THREE.DoubleSide} roughness={0.78} />
       </instancedMesh>
 
       {/* Painted Meadow Grass Blade Tufts */}
@@ -541,18 +590,18 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         />
       </instancedMesh>
 
-      {/* Branching Oak Trees (Flared Textured Bark Trunk + Limbs + Layered Leaf Cards) */}
+      {/* Complete Branching Oak Trees (Full Trunk + Radial Limbs + 6 Attached Leaf Clusters) */}
       <instancedMesh ref={oakTrunksRef} args={[undefined, undefined, oaks.length]} castShadow receiveShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.24, 0.48, 2.6, 10]} />
+        <cylinderGeometry args={[0.14, 0.48, 3.3, 10]} />
         <meshStandardMaterial map={textures.barkMap} color="#7D4C27" roughness={0.9} />
       </instancedMesh>
-      <instancedMesh ref={oakBranchesRef} args={[undefined, undefined, oaks.length * 3]} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.1, 0.17, 1.45, 7]} />
+      <instancedMesh ref={oakBranchesRef} args={[undefined, undefined, oaks.length * 4]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.075, 0.145, 1.55, 7]} />
         <meshStandardMaterial map={textures.barkMap} color="#7A4925" roughness={0.9} />
       </instancedMesh>
       <instancedMesh
         ref={oakCanopyRef}
-        args={[leafCanopyGeo, undefined, oaks.length * 5]}
+        args={[leafCanopyGeo, undefined, oaks.length * 6]}
         castShadow
         frustumCulled={false}
       >
@@ -564,14 +613,14 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
         />
       </instancedMesh>
 
-      {/* Slender Countryside Birch / Poplar Trees with Layered Leaf Cards */}
+      {/* Complete Slender Countryside Birch / Poplar Trees (Continuous Trunk + 5 Overlapping Tiers) */}
       <instancedMesh ref={pineTrunksRef} args={[undefined, undefined, pines.length]} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.15, 0.28, 2.5, 8]} />
+        <cylinderGeometry args={[0.09, 0.28, 4.1, 8]} />
         <meshStandardMaterial map={textures.barkMap} color="#8D6346" roughness={0.9} />
       </instancedMesh>
       <instancedMesh
         ref={pineTiersRef}
-        args={[leafCanopyGeo, undefined, pines.length * 3]}
+        args={[leafCanopyGeo, undefined, pines.length * 5]}
         castShadow
         frustumCulled={false}
       >
@@ -635,22 +684,9 @@ function InteractiveFlowerCluster3D({
         document.body.style.cursor = 'auto';
       }}
     >
-      {[
-        [-0.3, 0],
-        [0.25, 0.2],
-        [0, -0.25],
-      ].map(([fx, fz], i) => (
-        <group key={i} position={[fx, 0, fz]}>
-          <mesh position={[0, 0.25, 0]}>
-            <cylinderGeometry args={[0.04, 0.05, 0.5, 6]} />
-            <meshStandardMaterial color="#21833C" />
-          </mesh>
-          <mesh position={[0, 0.55, 0]} castShadow>
-            <dodecahedronGeometry args={[0.24, 0]} />
-            <meshStandardMaterial color={i === 1 ? '#F4C542' : color} />
-          </mesh>
-        </group>
-      ))}
+      <NaturalFlower3D variety="tulip" position={[-0.28, 0, 0.04]} scale={1.08} rotY={0.2} tint={color} />
+      <NaturalFlower3D variety="daisy" position={[0.24, 0, 0.18]} scale={1.05} rotY={1.1} />
+      <NaturalFlower3D variety="lavender" position={[-0.02, 0, -0.24]} scale={1.15} rotY={2.2} />
       {showSpark && (
         <Html position={[0, 1.1, 0]} center style={{ pointerEvents: 'none' }}>
           <span className="font-pixel-label text-[9px] text-[#FFF2D5] drop-shadow-[1px_1px_0_#493323]">
@@ -1037,7 +1073,6 @@ function VillageStreetLights3D({ lanternGlow }: { lanternGlow: number }) {
     return lights;
   }, []);
 
-  const isLit = lanternGlow > 0.35;
   const bulbEmissive = Math.max(0.25, lanternGlow * 1.45);
 
   return (
@@ -1082,21 +1117,6 @@ function VillageStreetLights3D({ lanternGlow }: { lanternGlow: number }) {
               <coneGeometry args={[0.14, 0.1, 6]} />
               <meshStandardMaterial color="#493323" />
             </mesh>
-            {isLit && (
-              <>
-                <mesh>
-                  <sphereGeometry args={[0.38, 8, 8]} />
-                  <meshBasicMaterial color="#FFE18C" transparent opacity={0.18} depthWrite={false} />
-                </mesh>
-                <pointLight
-                  color="#FFCA63"
-                  intensity={lanternGlow * 3.8}
-                  distance={15}
-                  decay={1.6}
-                  position={[0, -0.15, 0]}
-                />
-              </>
-            )}
           </group>
         </group>
       ))}
@@ -1109,7 +1129,6 @@ interface VillageFloraAndCreaturesProps {
   windSpeedKmh?: number;
   showButterflies?: boolean;
   lanternGlow?: number;
-  sunbeamOpacity?: number;
   collectedStars: string[];
   onCollectStar: (id: string) => void;
   onCuteChirp: () => void;
@@ -1261,6 +1280,8 @@ function WoodlandCanopyAndGarlands3D({
               [-0.85, 5.8, 0.4, 1.15, '#72B060'],
               [0.95, 6.3, -0.5, 1.25, '#88C471'],
               [0, 6.95, 0.2, 1.1, '#9CD482'],
+              [g.lx < 0 ? 1.85 : -1.85, 5.65, 0.12, 0.96, '#7AB666'],
+              [g.lx < 0 ? 3.55 : -3.55, 6.28, 0.08, 0.92, '#8CC875'],
             ].map(([cx, cy, cz, sc, col], ci) => (
               <mesh
                 key={ci}
@@ -1281,7 +1302,7 @@ function WoodlandCanopyAndGarlands3D({
             ))}
           </group>
 
-          {/* Right Hero Tree Trunk + Flared Roots + Canopy */}
+          {/* Right Hero Tree Trunk + Flared Roots + Canopy (including outward branch clusters) */}
           <group position={[g.rx, g.ry, g.rz]}>
             <mesh position={[0, 2.5, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[0.52, 0.92, 5.2, 12]} />
@@ -1302,6 +1323,8 @@ function WoodlandCanopyAndGarlands3D({
               [-0.95, 6.2, -0.4, 1.2, '#7BB566'],
               [0.85, 5.8, 0.5, 1.12, '#6BA859'],
               [0, 6.9, -0.2, 1.08, '#95CE7C'],
+              [-1.85, 5.75, -0.1, 0.96, '#7CB566'],
+              [-3.55, 6.38, -0.08, 0.92, '#8DC976'],
             ].map(([cx, cy, cz, sc, col], ci) => (
               <mesh
                 key={ci}
@@ -1373,65 +1396,11 @@ function WoodlandCanopyAndGarlands3D({
   );
 }
 
-function GoldenForestSunbeams3D({
-  opacity,
-  reducedMotion,
-}: {
-  opacity: number;
-  reducedMotion: boolean;
-}) {
-  const beamsRef = useRef<THREE.Group>(null);
-  const beams = useMemo(
-    () => [
-      { pos: [-2.5, 6.2, 28] as [number, number, number], r: 3.1, h: 14, rz: 0.28 },
-      { pos: [2.8, 6.4, 12] as [number, number, number], r: 3.4, h: 15, rz: 0.24 },
-      { pos: [-1.8, 6.2, -10] as [number, number, number], r: 3.6, h: 15, rz: 0.3 },
-      { pos: [3.2, 6.4, -34] as [number, number, number], r: 3.2, h: 14, rz: 0.26 },
-      { pos: [-2.4, 6.5, -57] as [number, number, number], r: 3.5, h: 15, rz: 0.28 },
-      { pos: [2.6, 6.2, -76] as [number, number, number], r: 3.1, h: 14, rz: 0.25 },
-    ],
-    []
-  );
-
-  useFrame(({ clock }) => {
-    if (reducedMotion || !beamsRef.current) return;
-    const t = clock.getElapsedTime();
-    beamsRef.current.children.forEach((child, idx) => {
-      const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      mat.opacity = opacity * (0.78 + Math.sin(t * 0.7 + idx * 1.1) * 0.22);
-    });
-  });
-
-  if (opacity <= 0.01) return null;
-
-  return (
-    <group ref={beamsRef}>
-      {beams.map((b, bi) => (
-        <mesh
-          key={`sunbeam-${bi}`}
-          position={b.pos}
-          rotation={[0.08, 0.2, b.rz]}
-        >
-          <cylinderGeometry args={[b.r * 0.38, b.r, b.h, 16, 1, true]} />
-          <meshBasicMaterial
-            color="#FFE8A3"
-            transparent
-            opacity={opacity}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 export function VillageFloraAndCreatures({
   reducedMotion,
   windSpeedKmh = 8,
   showButterflies = true,
   lanternGlow = 0.2,
-  sunbeamOpacity = 0.08,
   collectedStars,
   onCollectStar,
   onCuteChirp,
@@ -1440,7 +1409,6 @@ export function VillageFloraAndCreatures({
     <group>
       <InstancedMeadowFlora reducedMotion={reducedMotion} windSpeedKmh={windSpeedKmh} />
       <WoodlandCanopyAndGarlands3D reducedMotion={reducedMotion} lanternGlow={lanternGlow} />
-      <GoldenForestSunbeams3D opacity={sunbeamOpacity} reducedMotion={reducedMotion} />
       <VillageStreetLights3D lanternGlow={lanternGlow} />
 
       {/* 3D Park Benches & Lanterns cleanly beside the Road (never on the road) */}

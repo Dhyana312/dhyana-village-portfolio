@@ -13,6 +13,9 @@ export interface WoodlandTextureSet {
   shrubCardMap: THREE.CanvasTexture;
   grassBladeMap: THREE.CanvasTexture;
   wildflowerMap: THREE.CanvasTexture;
+  daisyFlowerMap: THREE.CanvasTexture;
+  tulipFlowerMap: THREE.CanvasTexture;
+  lavenderFlowerMap: THREE.CanvasTexture;
 }
 
 function finalizeSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
@@ -309,32 +312,41 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     }
   }
 
-  // 10. Delicate Painted Botanical Wildflower Sprig Cutout (no candy balls!)
+  // 10. Delicate Painted Botanical Wildflower Sprig Cutout (with leaves & stems)
   const [flowerCanvas, flowerCtx] = makeCanvas(128);
   if (flowerCtx) {
     flowerCtx.clearRect(0, 0, 128, 128);
-    // Thin green stems & narrow basal leaves
-    flowerCtx.strokeStyle = '#337939';
-    flowerCtx.lineWidth = 3.5;
+    // Basal leaves fanning out at soil line
+    flowerCtx.fillStyle = '#337939';
+    for (const [ang, len] of [[-0.55, 28], [0.55, 28], [-0.22, 22], [0.22, 22]]) {
+      flowerCtx.save();
+      flowerCtx.translate(64, 122);
+      flowerCtx.rotate(ang);
+      flowerCtx.beginPath();
+      flowerCtx.ellipse(0, -len * 0.5, 4.5, len * 0.55, 0, 0, Math.PI * 2);
+      flowerCtx.fill();
+      flowerCtx.restore();
+    }
+    flowerCtx.strokeStyle = '#37823C';
+    flowerCtx.lineWidth = 3.2;
     for (const [tx, ty] of [
-      [64, 34],
-      [42, 52],
-      [86, 48],
+      [64, 30],
+      [40, 50],
+      [88, 46],
     ]) {
       flowerCtx.beginPath();
       flowerCtx.moveTo(64, 124);
       flowerCtx.quadraticCurveTo((64 + tx) * 0.5, 86, tx, ty);
       flowerCtx.stroke();
 
-      // 5 delicate petals tinted white/cream so instanceColor tints cleanly
       for (let p = 0; p < 5; p++) {
         const pa = (p / 5) * Math.PI * 2;
         flowerCtx.fillStyle = '#FFFDF9';
         flowerCtx.beginPath();
         flowerCtx.ellipse(
-          tx + Math.cos(pa) * 9,
-          ty + Math.sin(pa) * 9,
-          6.5,
+          tx + Math.cos(pa) * 9.5,
+          ty + Math.sin(pa) * 9.5,
+          6.8,
           4.2,
           pa,
           0,
@@ -342,11 +354,131 @@ export function getWoodlandTextures(): WoodlandTextureSet {
         );
         flowerCtx.fill();
       }
-      // Golden flower center
       flowerCtx.fillStyle = '#F5BE3A';
       flowerCtx.beginPath();
-      flowerCtx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+      flowerCtx.arc(tx, ty, 4.6, 0, Math.PI * 2);
       flowerCtx.fill();
+    }
+  }
+
+  // 11. Garden Daisy Variety (multi-petal ray blossoms & slender foliage)
+  const [daisyCanvas, daisyCtx] = makeCanvas(128);
+  if (daisyCtx) {
+    daisyCtx.clearRect(0, 0, 128, 128);
+    daisyCtx.fillStyle = '#2F7A38';
+    for (const ang of [-0.6, 0.58, -0.25, 0.25]) {
+      daisyCtx.save();
+      daisyCtx.translate(64, 123);
+      daisyCtx.rotate(ang);
+      daisyCtx.beginPath();
+      daisyCtx.ellipse(0, -16, 4.2, 16, 0, 0, Math.PI * 2);
+      daisyCtx.fill();
+      daisyCtx.restore();
+    }
+    daisyCtx.strokeStyle = '#3B8A42';
+    daisyCtx.lineWidth = 3;
+    for (const [dx, dy, r] of [[64, 34, 13], [41, 56, 10], [87, 52, 11]]) {
+      daisyCtx.beginPath();
+      daisyCtx.moveTo(64, 124);
+      daisyCtx.quadraticCurveTo((64 + dx) * 0.5, 90, dx, dy);
+      daisyCtx.stroke();
+
+      for (let p = 0; p < 10; p++) {
+        const pa = (p / 10) * Math.PI * 2;
+        daisyCtx.fillStyle = '#FFFDF8';
+        daisyCtx.beginPath();
+        daisyCtx.ellipse(
+          dx + Math.cos(pa) * r,
+          dy + Math.sin(pa) * r,
+          r * 0.58,
+          2.9,
+          pa,
+          0,
+          Math.PI * 2
+        );
+        daisyCtx.fill();
+      }
+      daisyCtx.fillStyle = '#F2B632';
+      daisyCtx.beginPath();
+      daisyCtx.arc(dx, dy, r * 0.42, 0, Math.PI * 2);
+      daisyCtx.fill();
+    }
+  }
+
+  // 12. Tulip Garden Variety (layered cup blossoms & broad clasping green leaves)
+  const [tulipCanvas, tulipCtx] = makeCanvas(128);
+  if (tulipCtx) {
+    tulipCtx.clearRect(0, 0, 128, 128);
+    tulipCtx.fillStyle = '#327F3B';
+    for (const ang of [-0.36, 0.36]) {
+      tulipCtx.save();
+      tulipCtx.translate(64, 124);
+      tulipCtx.rotate(ang);
+      tulipCtx.beginPath();
+      tulipCtx.ellipse(0, -34, 8, 34, 0, 0, Math.PI * 2);
+      tulipCtx.fill();
+      tulipCtx.restore();
+    }
+    tulipCtx.strokeStyle = '#398A42';
+    tulipCtx.lineWidth = 3.8;
+    for (const [tx, ty] of [[64, 28], [44, 44], [84, 46]]) {
+      tulipCtx.beginPath();
+      tulipCtx.moveTo(64, 124);
+      tulipCtx.quadraticCurveTo((64 + tx) * 0.52, 82, tx, ty + 8);
+      tulipCtx.stroke();
+
+      // Cup-shaped tulip petals (tinted cleanly by instanceColor / color prop)
+      tulipCtx.fillStyle = '#FFF9F4';
+      tulipCtx.beginPath();
+      tulipCtx.moveTo(tx - 11, ty + 6);
+      tulipCtx.quadraticCurveTo(tx - 14, ty - 14, tx - 4, ty - 16);
+      tulipCtx.lineTo(tx, ty - 8);
+      tulipCtx.lineTo(tx + 4, ty - 16);
+      tulipCtx.quadraticCurveTo(tx + 14, ty - 14, tx + 11, ty + 6);
+      tulipCtx.quadraticCurveTo(tx, ty + 14, tx - 11, ty + 6);
+      tulipCtx.fill();
+
+      tulipCtx.fillStyle = 'rgba(255, 220, 210, 0.5)';
+      tulipCtx.beginPath();
+      tulipCtx.ellipse(tx, ty - 2, 5, 10, 0, 0, Math.PI * 2);
+      tulipCtx.fill();
+    }
+  }
+
+  // 13. Woodland Lavender Spikes (silvery-green tufts + tiered purple flower florets)
+  const [lavCanvas, lavCtx] = makeCanvas(128);
+  if (lavCtx) {
+    lavCtx.clearRect(0, 0, 128, 128);
+    lavCtx.fillStyle = '#4E7D54';
+    for (let l = -3; l <= 3; l++) {
+      lavCtx.save();
+      lavCtx.translate(64, 124);
+      lavCtx.rotate(l * 0.14);
+      lavCtx.beginPath();
+      lavCtx.ellipse(0, -18, 2.8, 18, 0, 0, Math.PI * 2);
+      lavCtx.fill();
+      lavCtx.restore();
+    }
+    lavCtx.strokeStyle = '#538659';
+    lavCtx.lineWidth = 2.6;
+    for (const [lx, topY] of [[64, 20], [46, 34], [82, 32]]) {
+      lavCtx.beginPath();
+      lavCtx.moveTo(64, 124);
+      lavCtx.quadraticCurveTo((64 + lx) * 0.5, 80, lx, topY + 12);
+      lavCtx.stroke();
+
+      for (let row = 0; row < 6; row++) {
+        const fy = topY + row * 6.5;
+        lavCtx.fillStyle = row % 2 === 0 ? '#A784E8' : '#8A64D4';
+        lavCtx.beginPath();
+        lavCtx.ellipse(lx - 4, fy, 3.8, 2.8, -0.35, 0, Math.PI * 2);
+        lavCtx.ellipse(lx + 4, fy, 3.8, 2.8, 0.35, 0, Math.PI * 2);
+        lavCtx.fill();
+      }
+      lavCtx.fillStyle = '#BC9FF2';
+      lavCtx.beginPath();
+      lavCtx.ellipse(lx, topY - 2, 3.2, 4.2, 0, 0, Math.PI * 2);
+      lavCtx.fill();
     }
   }
 
@@ -361,6 +493,9 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     shrubCardMap: finalizeSpriteTexture(shrubCanvas),
     grassBladeMap: finalizeSpriteTexture(grassCanvas),
     wildflowerMap: finalizeSpriteTexture(flowerCanvas),
+    daisyFlowerMap: finalizeSpriteTexture(daisyCanvas),
+    tulipFlowerMap: finalizeSpriteTexture(tulipCanvas),
+    lavenderFlowerMap: finalizeSpriteTexture(lavCanvas),
   };
 
   return cachedWoodlandTextures;

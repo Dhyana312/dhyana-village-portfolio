@@ -3,11 +3,9 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { getTrailPointWithBridge, stepJourneySmoothT } from '../data/world3d';
-import {
-  createBlackEyeletTopTexture,
-  createPrintedTrouserTexture,
-} from './characterTextures';
+import { createBlackEyeletTopTexture, createPrintedTrouserTexture } from './characterTextures';
 import { VintageCar3D } from './VintageCar3D';
+import { voiceNarrator } from '../utils/voiceNarrator';
 
 export type Character3DState = 'idle' | 'walk' | 'wave' | 'celebrate' | 'read';
 
@@ -334,7 +332,27 @@ export function DhyanaCharacter3D({
       </group>
 
       {/* Personalized Realistic Stylized 3D Dhyana Character */}
-      <group ref={charRootRef} scale={1.1}>
+      <group
+        ref={charRootRef}
+        scale={1.1}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (isAtEntrance) {
+            voiceNarrator.speak(
+              "Hello! My name is Dhyana. Click Start My Journey and let's go to my village trail!",
+              'dhyana'
+            );
+          } else {
+            voiceNarrator.speak("We're exploring my village together! Click any cottage to learn more.", 'dhyana');
+          }
+        }}
+        onPointerOver={() => {
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+      >
         {isAtEntrance && (
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
             <circleGeometry args={[0.48, 20]} />

@@ -358,69 +358,69 @@ export function VillageTerrain({
     return { planks, railSegments, posts };
   }, []);
 
-  // Sculpted 3D Dolomites Alpine Mountain Massif + Forested Foothill Ridges (matching uploaded alpine photo)
+  // Sculpted Realistic Distant Alpine Mountain Range + Forested Foothill Slopes (balanced height)
   const { dolomiteMountainGeo, alpineFoothillsGeo } = useMemo(() => {
-    // 1. Towering Jagged Dolomite Peaks & Scree Slopes along back horizon (x = -148..+148, z = -156..-108)
-    const mGeo = new THREE.PlaneGeometry(296, 52, 136, 26);
+    // 1. Irregular organic limestone peaks & natural scree slopes along back horizon (x = -148..+148, z = -158..-110)
+    const mGeo = new THREE.PlaneGeometry(296, 52, 180, 36);
     mGeo.rotateX(-Math.PI / 2);
-    mGeo.translate(0, 0, -134);
+    mGeo.translate(0, 0, -135);
 
     const mPos = mGeo.attributes.position;
     const mCol = new Float32Array(mPos.count * 3);
 
-    // Asymmetric Dolomite peak spires matching photo skyline (left grand massif, central notch, sawtooth right towers)
+    // Subtle, natural mountain massifs at balanced distance height (15-26m)
     const peaks = [
-      { cx: -115, w: 18, h: 38 },
-      { cx: -86, w: 14, h: 49 },
-      { cx: -60, w: 17, h: 44 },
-      { cx: -32, w: 15, h: 52 },
-      { cx: -6, w: 14, h: 32 },
-      { cx: 18, w: 12, h: 43 },
-      { cx: 40, w: 11, h: 48 },
-      { cx: 62, w: 12, h: 45 },
-      { cx: 86, w: 14, h: 47 },
-      { cx: 116, w: 18, h: 37 },
+      { cx: -112, w: 22, h: 19 },
+      { cx: -78, w: 18, h: 25 },
+      { cx: -46, w: 19, h: 21 },
+      { cx: -18, w: 16, h: 24 },
+      { cx: 12, w: 17, h: 16 },
+      { cx: 38, w: 15, h: 23 },
+      { cx: 66, w: 16, h: 26 },
+      { cx: 96, w: 19, h: 21 },
+      { cx: 124, w: 22, h: 18 },
     ];
 
     const cScree = new THREE.Color('#B4BEC7');
-    const cCliff = new THREE.Color('#6D7987');
-    const cDeepCliff = new THREE.Color('#4B5764');
-    const cSunPeak = new THREE.Color('#97A4B2');
+    const cCliff = new THREE.Color('#707C8A');
+    const cDeepCliff = new THREE.Color('#4B5866');
+    const cSunPeak = new THREE.Color('#A4B0BC');
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < mPos.count; i++) {
       const x = mPos.getX(i);
       const z = mPos.getZ(i);
-      // z runs from -160 (back) to -108 (front valley apron)
-      const zFrac = THREE.MathUtils.clamp((z - -160) / 52, 0, 1);
-      // Ridge crest peaks around z = -140 (zFrac ~ 0.38) and slopes cleanly forward/backward
+      const zFrac = THREE.MathUtils.clamp((z - -161) / 52, 0, 1);
       const depthEnv = Math.sin(zFrac * Math.PI);
-      const frontScreeBias = THREE.MathUtils.clamp(1 - Math.abs(zFrac - 0.42) / 0.56, 0, 1);
+      const frontScreeBias = THREE.MathUtils.clamp(1 - Math.abs(zFrac - 0.44) / 0.56, 0, 1);
 
-      let peakH = 8;
+      let peakH = 5.5;
       for (const pk of peaks) {
         const d = Math.abs(x - pk.cx) / pk.w;
-        if (d < 1.8) {
-          peakH = Math.max(peakH, pk.h * Math.exp(-d * d * 0.92));
+        if (d < 1.9) {
+          peakH = Math.max(peakH, pk.h * Math.exp(-d * d * 0.85));
         }
       }
 
-      // Sharp jagged alpine ridges + vertical limestone gullies
-      const sawtooth =
-        (1 - Math.abs(Math.sin(x * 0.145 + 0.4))) * 7.2 +
-        (1 - Math.abs(Math.sin(x * 0.31 - z * 0.08))) * 3.4;
-      const gully = Math.sin(x * 0.52 + z * 0.18) * 1.9 * (1 - zFrac * 0.5);
-      const y = Math.max(0, (peakH + sawtooth + gully) * Math.pow(depthEnv, 0.72) * (0.45 + 0.55 * frontScreeBias) - 1.5);
+      // Asymmetric geological ridge variation (organic eroded limestone rather than spiky sawtooth)
+      const crag =
+        (1 - Math.abs(Math.sin(x * 0.087 + 0.5))) * 3.1 +
+        (1 - Math.abs(Math.sin(x * 0.21 + z * 0.06))) * 1.6 +
+        Math.sin(x * 0.37 - z * 0.14) * 0.95;
+      const gully = Math.sin(x * 0.51 + z * 0.21) * 0.75 * (1 - zFrac * 0.45);
+      const y = Math.max(
+        0,
+        (peakH + crag + gully) * Math.pow(depthEnv, 0.78) * (0.42 + 0.58 * frontScreeBias) - 0.8
+      );
       mPos.setY(i, y);
 
-      const rel = THREE.MathUtils.clamp(y / 44, 0, 1);
-      if (zFrac > 0.68 || rel < 0.32) {
-        // Pale scree & talus chutes sweeping down into foothills
-        tmpCol.copy(cScree).lerp(cCliff, THREE.MathUtils.clamp((rel - 0.12) * 1.8, 0, 0.65));
+      const rel = THREE.MathUtils.clamp(y / 24, 0, 1);
+      if (zFrac > 0.68 || rel < 0.3) {
+        tmpCol.copy(cScree).lerp(cCliff, THREE.MathUtils.clamp((rel - 0.1) * 1.7, 0, 0.62));
       } else if (rel > 0.72) {
-        tmpCol.copy(cCliff).lerp(cSunPeak, (rel - 0.72) * 2.5);
+        tmpCol.copy(cCliff).lerp(cSunPeak, (rel - 0.72) * 2.4);
       } else {
-        const fluteShade = Math.sin(x * 0.42 + z * 0.2) * 0.5 + 0.5;
+        const fluteShade = Math.sin(x * 0.36 + z * 0.18) * 0.5 + 0.5;
         tmpCol.copy(cDeepCliff).lerp(cCliff, fluteShade * 0.85);
       }
       mCol[i * 3] = tmpCol.r;
@@ -430,7 +430,7 @@ export function VillageTerrain({
     mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 3));
     mGeo.computeVertexNormals();
 
-    // 2. Fore-Alpine Pine Forest Foothills Sweeping Left & Right In Front of the Peaks (matching photo)
+    // 2. Fore-Alpine Pine Forest Foothills Sweeping Left & Right In Front of the Peaks
     const fGeo = new THREE.PlaneGeometry(250, 44, 110, 20);
     fGeo.rotateX(-Math.PI / 2);
     fGeo.translate(0, 0, -108);
@@ -447,10 +447,9 @@ export function VillageTerrain({
       const zNorm = THREE.MathUtils.clamp((z - -130) / 44, 0, 1);
       const crossEnv = Math.sin(zNorm * Math.PI);
       const absX = Math.abs(x);
-      // V-shaped alpine valley opening in center, rising high on left (-x) and right (+x)
-      const shoulderLift = Math.pow(THREE.MathUtils.clamp((absX - 10) / 85, 0, 1), 1.12) * 26;
-      const centerSaddle = Math.exp(-(x * x) / (28 * 28)) * 9.5;
-      const undulation = Math.sin(x * 0.085 + z * 0.07) * 2.2 + Math.cos(x * 0.17) * 1.1;
+      const shoulderLift = Math.pow(THREE.MathUtils.clamp((absX - 12) / 88, 0, 1), 1.15) * 13.5;
+      const centerSaddle = Math.exp(-(x * x) / (28 * 28)) * 4.4;
+      const undulation = Math.sin(x * 0.085 + z * 0.07) * 1.2 + Math.cos(x * 0.17) * 0.65;
       const y = Math.max(0, (shoulderLift + centerSaddle + undulation) * crossEnv);
       fPos.setY(i, y);
 
@@ -696,11 +695,6 @@ export function VillageTerrain({
             roughness={0.94}
             metalness={0.02}
           />
-        </mesh>
-        {/* Soft Atmospheric Alpine Mist Band Along Mountain Base */}
-        <mesh position={[0, 9.5, -116]}>
-          <planeGeometry args={[280, 19]} />
-          <meshBasicMaterial color="#D5E3EE" transparent opacity={0.22} depthWrite={false} />
         </mesh>
       </group>
 

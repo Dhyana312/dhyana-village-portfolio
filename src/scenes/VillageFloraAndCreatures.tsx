@@ -1107,6 +1107,9 @@ interface VillageFloraAndCreaturesProps {
 /**
  * Towering Gnarled Ancient Woodland Canopy Trees + Overhead Paper String-Lantern Garlands
  * & Drifting Forest Fireflies — matching the magical fairy-tale forest atmosphere!
+/**
+ * Roadside Broadleaf Woodland Trees & Subtle Dusk/Night Fireflies
+ * (clean open sky above the road with no overhead wires or hanging ropes).
  */
 function WoodlandCanopyAndGarlands3D({
   reducedMotion,
@@ -1117,62 +1120,21 @@ function WoodlandCanopyAndGarlands3D({
 }) {
   const textures = useMemo(() => getWoodlandTextures(), []);
   const heroLeafClusterGeo = useMemo(() => createBotanicalClusterGeometry(2.55, 2.2, true), []);
-  const garlandsRef = useRef<THREE.Group>(null);
   const firefliesRef = useRef<THREE.InstancedMesh>(null);
 
   const archPairs = HERO_ARCH_PAIRS;
 
-  // Precompute curved overhead bough tubes, catenary lantern ropes, and glowing lantern positions
-  const garlandData = useMemo(() => {
-    const lanternPalette = ['#FFA036', '#FFD55C', '#A6E688', '#FFA036', '#FFD55C', '#A6E688', '#FF9F38'];
+  const treePairs = useMemo(() => {
     return archPairs.map((pair, pi) => {
       const [lx, lz] = pair.left;
       const [rx, rz] = pair.right;
       const ly = getTerrainHeight(lx, lz);
       const ry = getTerrainHeight(rx, rz);
-
-      const leftBranchCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(lx, ly + 3.2, lz),
-        new THREE.Vector3(lx * 0.88, ly + 4.45, lz - 0.12),
-        new THREE.Vector3(lx * 0.78, ly + 5.25, lz + 0.06),
-      ]);
-      const rightBranchCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(rx, ry + 3.2, rz),
-        new THREE.Vector3(rx * 0.88, ry + 4.5, rz + 0.12),
-        new THREE.Vector3(rx * 0.78, ry + 5.3, rz - 0.06),
-      ]);
-
-      const ropeStart = new THREE.Vector3(lx * 0.82, ly + 5.15, lz);
-      const ropeEnd = new THREE.Vector3(rx * 0.82, ry + 5.15, rz);
-      const ropeMid = ropeStart
-        .clone()
-        .lerp(ropeEnd, 0.5)
-        .add(new THREE.Vector3(0, -1.25, 0));
-      const ropeCurve = new THREE.CatmullRomCurve3([ropeStart, ropeMid, ropeEnd]);
-
-      const lanterns = lanternPalette.map((color, li) => {
-        const u = 0.14 + (li / (lanternPalette.length - 1)) * 0.72;
-        const pos = ropeCurve.getPointAt(u);
-        return { pos, color };
-      });
-
-      return {
-        pi,
-        lx,
-        ly,
-        lz,
-        rx,
-        ry,
-        rz,
-        leftBranchGeo: new THREE.TubeGeometry(leftBranchCurve, 12, 0.22, 8, false),
-        rightBranchGeo: new THREE.TubeGeometry(rightBranchCurve, 12, 0.22, 8, false),
-        ropeGeo: new THREE.TubeGeometry(ropeCurve, 18, 0.03, 6, false),
-        lanterns,
-      };
+      return { pi, lx, ly, lz, rx, ry, rz };
     });
   }, [archPairs]);
 
-  // Ambient floating golden woodland fireflies & dappled sun motes across the forest trail
+  // Ambient floating golden woodland fireflies across the forest trail
   const fireflies = useMemo(() => {
     return Array.from({ length: 54 }).map((_, i) => {
       const s1 = Math.sin(i * 19.3) * 0.5 + 0.5;
@@ -1191,11 +1153,6 @@ function WoodlandCanopyAndGarlands3D({
   useFrame(({ clock }) => {
     if (reducedMotion) return;
     const t = clock.getElapsedTime();
-    if (garlandsRef.current) {
-      garlandsRef.current.children.forEach((child, idx) => {
-        child.rotation.z = Math.sin(t * 1.3 + idx * 0.9) * 0.015;
-      });
-    }
     if (firefliesRef.current) {
       fireflies.forEach((ff, i) => {
         ffDummy.position.set(
@@ -1212,12 +1169,10 @@ function WoodlandCanopyAndGarlands3D({
     }
   });
 
-  const lanternEmissive = Math.max(0.85, lanternGlow * 1.75);
-
   return (
     <group>
       {/* Unified Photo-Style Roadside Canopy Trees (Flared Roots, Forked Limbs, Shaded Skirt & Bright Lime Rosettes) */}
-      {garlandData.map((g) => (
+      {treePairs.map((g) => (
         <group key={`arch-${g.pi}`}>
           {[
             { px: g.lx, py: g.ly, pz: g.lz, spin: 0.25 },
@@ -1312,53 +1267,13 @@ function WoodlandCanopyAndGarlands3D({
               ))}
             </group>
           ))}
-
-          {/* Own Separate Boughs for Left & Right Hero Trees (clear open sky between them!) */}
-          <mesh geometry={g.leftBranchGeo} castShadow>
-            <meshStandardMaterial map={textures.barkMap} color="#5E422C" roughness={0.92} />
-          </mesh>
-          <mesh geometry={g.rightBranchGeo} castShadow>
-            <meshStandardMaterial map={textures.barkMap} color="#5E422C" roughness={0.92} />
-          </mesh>
         </group>
       ))}
-
-      {/* Glowing Overhead Catenary String-Lantern Garlands */}
-      <group ref={garlandsRef}>
-        {garlandData.map((g) => (
-          <group key={`garland-${g.pi}`}>
-            <mesh geometry={g.ropeGeo}>
-              <meshStandardMaterial color="#3A281A" roughness={0.9} />
-            </mesh>
-            {g.lanterns.map((ln, li) => (
-              <group key={`paper-lantern-${g.pi}-${li}`} position={[ln.pos.x, ln.pos.y - 0.14, ln.pos.z]}>
-                <mesh position={[0, 0.13, 0]}>
-                  <cylinderGeometry args={[0.05, 0.06, 0.05, 8]} />
-                  <meshStandardMaterial color="#3D2719" />
-                </mesh>
-                <mesh>
-                  <sphereGeometry args={[0.21, 12, 10]} />
-                  <meshStandardMaterial
-                    color={ln.color}
-                    emissive={ln.color}
-                    emissiveIntensity={lanternEmissive}
-                    roughness={0.35}
-                  />
-                </mesh>
-                <mesh position={[0, -0.17, 0]}>
-                  <cylinderGeometry args={[0.05, 0.04, 0.04, 8]} />
-                  <meshStandardMaterial color="#3D2719" />
-                </mesh>
-              </group>
-            ))}
-          </group>
-        ))}
-      </group>
 
       {/* Ambient Floating Golden Woodland Fireflies */}
       <instancedMesh ref={firefliesRef} args={[undefined, undefined, fireflies.length]} frustumCulled={false}>
         <sphereGeometry args={[0.065, 6, 6]} />
-        <meshBasicMaterial color="#FFE98A" transparent opacity={0.82} />
+        <meshBasicMaterial color="#FFE98A" transparent opacity={lanternGlow > 0.25 ? 0.82 : 0.28} />
       </instancedMesh>
     </group>
   );

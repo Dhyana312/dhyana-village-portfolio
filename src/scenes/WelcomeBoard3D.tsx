@@ -1,7 +1,9 @@
-import { useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
+import { getTerrainHeight } from '../data/world3d';
+import { getWoodlandTextures } from './woodlandTextures';
 import { NaturalFlower3D, type BotanicalVariety } from './NaturalFlower3D';
 
 function createArchedDoorPanelGeometry(width: number, sideH: number, peakH: number, isLeft: boolean): THREE.ExtrudeGeometry {
@@ -472,37 +474,228 @@ export function WelcomeBoard3D({
           </mesh>
         </group>
 
-        {/* Outer Flanking Wrought-Iron Perimeter Fences + Garden Shrub Borders */}
-        {[-1, 1].map((side) => (
-          <group key={`fence-${side}`}>
-            <mesh position={[side * 4.55, 0.34, 0]} castShadow>
-              <boxGeometry args={[2.3, 0.06, 0.05]} />
-              <meshStandardMaterial color="#181A1C" />
-            </mesh>
-            <mesh position={[side * 4.55, 1.38, 0]} castShadow>
-              <boxGeometry args={[2.3, 0.06, 0.05]} />
-              <meshStandardMaterial color="#181A1C" />
-            </mesh>
-            {[0, 1, 2, 3, 4, 5, 6].map((pi) => {
-              const fx = side * (3.58 + pi * 0.32);
-              return (
-                <group key={pi} position={[fx, 0, 0]}>
-                  <mesh position={[0, 0.85, 0]} castShadow>
-                    <cylinderGeometry args={[0.024, 0.024, 1.62, 6]} />
-                    <meshStandardMaterial color="#181A1C" />
-                  </mesh>
-                  <mesh position={[0, 1.72, 0]}>
-                    <coneGeometry args={[0.042, 0.14, 4]} />
-                    <meshStandardMaterial color="#181A1C" />
-                  </mesh>
-                </group>
-              );
-            })}
-            <NaturalFlower3D variety="ivy" position={[side * 4.0, 0, 0.28]} scale={[1.4, 1.0, 1.2]} rotY={0.4} tint="#2F8E40" />
-            <NaturalFlower3D variety="ivy" position={[side * 5.05, 0, -0.2]} scale={[1.5, 1.15, 1.2]} rotY={1.3} tint="#257636" />
-          </group>
-        ))}
+        {/* Complete Village-Wide Wrought-Iron & Stone Pier Estate Perimeter Fence */}
       </group>
+      <VillagePerimeterFence />
+    </group>
+  );
+}
+
+/**
+ * Encloses the entire village inside a matching dark-slate stone pier & wrought-iron fence
+ * connecting directly to both sides of the entrance gate and framing the whole estate.
+ */
+function VillagePerimeterFence() {
+  const textures = useMemo(() => getWoodlandTextures(), []);
+  const pierRef = useRef<THREE.InstancedMesh>(null);
+  const capRef = useRef<THREE.InstancedMesh>(null);
+  const railRef = useRef<THREE.InstancedMesh>(null);
+  const picketRef = useRef<THREE.InstancedMesh>(null);
+  const hedgeRef = useRef<THREE.InstancedMesh>(null);
+
+  const shrubGeo = useMemo(() => {
+    const p1 = new THREE.PlaneGeometry(1.35, 1.05);
+    const p2 = new THREE.PlaneGeometry(1.35, 1.05);
+    p2.rotateY(Math.PI * 0.5);
+    const positions = new Float32Array([
+      ...(p1.attributes.position.array as Float32Array),
+      ...(p2.attributes.position.array as Float32Array),
+    ]);
+    const normals = new Float32Array([
+      ...(p1.attributes.normal.array as Float32Array),
+      ...(p2.attributes.normal.array as Float32Array),
+    ]);
+    const uvs = new Float32Array([
+      ...(p1.attributes.uv.array as Float32Array),
+      ...(p2.attributes.uv.array as Float32Array),
+    ]);
+    const idx: number[] = [];
+    if (p1.index) for (let i = 0; i < p1.index.count; i++) idx.push(p1.index.getX(i));
+    const offset = p1.attributes.position.count;
+    if (p2.index) for (let i = 0; i < p2.index.count; i++) idx.push(p2.index.getX(i) + offset);
+    p1.dispose();
+    p2.dispose();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    return g;
+  }, []);
+
+  const { piers, rails, pickets, hedges } = useMemo(() => {
+    // Runs matching the gate at [1.8, 0, 36.2] rotY = 0.12 -> pillar outer edges at [-1.58, 36.61] and [5.18, 35.79]
+    const polylines: [number, number][][] = [
+      // Left front wing -> West flank north of river
+      [
+        [-1.58, 36.61],
+        [-11.8, 36.75],
+        [-23.5, 36.75],
+        [-23.5, -1.8],
+      ],
+      // West flank south of river -> Rear horizon -> East flank south of river
+      [
+        [-23.5, -13.2],
+        [-23.5, -92.0],
+        [24.5, -92.0],
+        [24.5, -14.0],
+      ],
+      // East flank north of river -> Right front wing -> Gate right pillar
+      [
+        [24.5, -2.5],
+        [24.5, 35.5],
+        [14.8, 35.6],
+        [5.18, 35.79],
+      ],
+    ];
+
+    const pierList: { x: number; y: number; z: number; rotY: number }[] = [];
+    const railList: { x: number; y: number; z: number; rotY: number; pitch: number; len: number }[] = [];
+    const picketList: { x: number; y: number; z: number }[] = [];
+    const hedgeList: { x: number; y: number; z: number; rotY: number }[] = [];
+
+    for (const line of polylines) {
+      for (let s = 0; s < line.length - 1; s++) {
+        const [x0, z0] = line[s];
+        const [x1, z1] = line[s + 1];
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
+        const bayCount = Math.max(1, Math.round(segLen / 6.8));
+        const rotY = Math.atan2(x1 - x0, z1 - z0);
+
+        for (let b = 0; b <= bayCount; b++) {
+          // Skip duplicating the immediate gate pillar pier
+          if ((s === 0 && b === 0 && Math.hypot(x0 - -1.58, z0 - 36.61) < 0.2)) continue;
+          if (s === line.length - 2 && b === bayCount && Math.hypot(x1 - 5.18, z1 - 35.79) < 0.2) continue;
+
+          const u = b / bayCount;
+          const px = THREE.MathUtils.lerp(x0, x1, u);
+          const pz = THREE.MathUtils.lerp(z0, z1, u);
+          pierList.push({ x: px, y: getTerrainHeight(px, pz), z: pz, rotY });
+        }
+
+        for (let b = 0; b < bayCount; b++) {
+          const uA = b / bayCount;
+          const uB = (b + 1) / bayCount;
+          const ax = THREE.MathUtils.lerp(x0, x1, uA);
+          const az = THREE.MathUtils.lerp(z0, z1, uA);
+          const bx = THREE.MathUtils.lerp(x0, x1, uB);
+          const bz = THREE.MathUtils.lerp(z0, z1, uB);
+          const ay = getTerrainHeight(ax, az);
+          const by = getTerrainHeight(bx, bz);
+          const bayDist = Math.hypot(bx - ax, bz - az);
+          const pitch = Math.atan2(by - ay, bayDist);
+          const mx = (ax + bx) * 0.5;
+          const mz = (az + bz) * 0.5;
+          const my = (ay + by) * 0.5;
+
+          railList.push({ x: mx, y: my + 0.36, z: mz, rotY, pitch, len: bayDist });
+          railList.push({ x: mx, y: my + 1.48, z: mz, rotY, pitch, len: bayDist });
+
+          const picketCount = Math.max(4, Math.floor(bayDist / 0.48));
+          for (let pk = 1; pk < picketCount; pk++) {
+            const pu = pk / picketCount;
+            const px = THREE.MathUtils.lerp(ax, bx, pu);
+            const pz = THREE.MathUtils.lerp(az, bz, pu);
+            const py = getTerrainHeight(px, pz);
+            picketList.push({ x: px, y: py, z: pz });
+          }
+
+          // Dense garden shrubs framing the front wings & perimeter bays
+          if (mz > 28 || b % 2 === 0) {
+            hedgeList.push({ x: mx, y: my + 0.42, z: mz + 0.15, rotY });
+          }
+        }
+      }
+    }
+
+    return { piers: pierList, rails: railList, pickets: picketList, hedges: hedgeList };
+  }, []);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+
+    if (pierRef.current && capRef.current) {
+      piers.forEach((p, i) => {
+        dummy.position.set(p.x, p.y + 1.05, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pierRef.current!.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(p.x, p.y + 2.15, p.z);
+        dummy.updateMatrix();
+        capRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      pierRef.current.instanceMatrix.needsUpdate = true;
+      capRef.current.instanceMatrix.needsUpdate = true;
+      pierRef.current.computeBoundingSphere();
+      capRef.current.computeBoundingSphere();
+    }
+
+    if (railRef.current) {
+      rails.forEach((r, i) => {
+        dummy.position.set(r.x, r.y, r.z);
+        dummy.rotation.set(-r.pitch, r.rotY, 0, 'YXZ');
+        dummy.scale.set(1, 1, r.len);
+        dummy.updateMatrix();
+        railRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      railRef.current.instanceMatrix.needsUpdate = true;
+      railRef.current.computeBoundingSphere();
+    }
+
+    if (picketRef.current) {
+      pickets.forEach((pk, i) => {
+        dummy.position.set(pk.x, pk.y + 0.88, pk.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        picketRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      picketRef.current.instanceMatrix.needsUpdate = true;
+      picketRef.current.computeBoundingSphere();
+    }
+
+    if (hedgeRef.current) {
+      hedges.forEach((h, i) => {
+        dummy.position.set(h.x, h.y, h.z);
+        dummy.rotation.set(0, h.rotY + (i % 3) * 0.4, 0);
+        dummy.scale.set(1.25, 0.95, 1.25);
+        dummy.updateMatrix();
+        hedgeRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      hedgeRef.current.instanceMatrix.needsUpdate = true;
+      hedgeRef.current.computeBoundingSphere();
+    }
+  }, [piers, rails, pickets, hedges]);
+
+  return (
+    <group>
+      <instancedMesh ref={pierRef} args={[undefined, undefined, piers.length]} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[0.56, 2.1, 0.56]} />
+        <meshStandardMaterial color="#383C42" roughness={0.86} />
+      </instancedMesh>
+      <instancedMesh ref={capRef} args={[undefined, undefined, piers.length]} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[0.7, 0.16, 0.7]} />
+        <meshStandardMaterial color="#272A2E" roughness={0.82} />
+      </instancedMesh>
+      <instancedMesh ref={railRef} args={[undefined, undefined, rails.length]} castShadow frustumCulled={false}>
+        <boxGeometry args={[0.055, 0.065, 1]} />
+        <meshStandardMaterial color="#181A1C" roughness={0.55} />
+      </instancedMesh>
+      <instancedMesh ref={picketRef} args={[undefined, undefined, pickets.length]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.022, 0.026, 1.72, 5]} />
+        <meshStandardMaterial color="#181A1C" roughness={0.55} />
+      </instancedMesh>
+      <instancedMesh ref={hedgeRef} args={[shrubGeo, undefined, hedges.length]} frustumCulled={false}>
+        <meshStandardMaterial
+          map={textures.shrubCardMap}
+          color="#78C26A"
+          alphaTest={0.42}
+          side={THREE.DoubleSide}
+          roughness={0.86}
+        />
+      </instancedMesh>
     </group>
   );
 }

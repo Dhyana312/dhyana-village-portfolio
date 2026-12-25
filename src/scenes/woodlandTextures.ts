@@ -8,6 +8,8 @@ export interface WoodlandTextureSet {
   thatchRoofMap: THREE.CanvasTexture;
   woodPlankMap: THREE.CanvasTexture;
   cobblePathMap: THREE.CanvasTexture;
+  meadowGroundMap: THREE.CanvasTexture;
+  mountainRockMap: THREE.CanvasTexture;
   plasterWallMap: THREE.CanvasTexture;
   oakLeafCardMap: THREE.CanvasTexture;
   oakUnderLeafCardMap: THREE.CanvasTexture;
@@ -544,12 +546,69 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     }
   }
 
+  // 13. Natural Textured Alpine Meadow Ground (grass blade wisps, clover & soil grain for realistic turf)
+  const [meadowCanvas, meadowCtx] = makeCanvas(256);
+  if (meadowCtx) {
+    meadowCtx.fillStyle = '#D8EED2';
+    meadowCtx.fillRect(0, 0, 256, 256);
+
+    const patches = ['rgba(176, 224, 162, 0.45)', 'rgba(210, 236, 175, 0.4)', 'rgba(138, 194, 130, 0.35)'];
+    for (let i = 0; i < 140; i++) {
+      const px = (i * 73 + (i % 7) * 19) % 256;
+      const py = (i * 137 + (i % 5) * 23) % 256;
+      meadowCtx.fillStyle = patches[i % patches.length];
+      meadowCtx.beginPath();
+      meadowCtx.ellipse(px, py, 8 + (i % 10), 5 + (i % 7), (i * 0.6) % Math.PI, 0, Math.PI * 2);
+      meadowCtx.fill();
+    }
+
+    // Fine grass wisps
+    for (let i = 0; i < 380; i++) {
+      const gx = (i * 59) % 256;
+      const gy = (i * 97) % 256;
+      meadowCtx.strokeStyle = i % 2 === 0 ? 'rgba(104, 168, 92, 0.42)' : 'rgba(232, 246, 196, 0.42)';
+      meadowCtx.lineWidth = 1.3;
+      meadowCtx.beginPath();
+      meadowCtx.moveTo(gx, gy);
+      meadowCtx.lineTo(gx + ((i % 5) - 2) * 2, gy - 6 - (i % 5));
+      meadowCtx.stroke();
+    }
+  }
+
+  // 14. Jagged Dolomites Alpine Limestone Rock Texture (vertical striations, crags & scree chutes)
+  const [mtnCanvas, mtnCtx] = makeCanvas(256);
+  if (mtnCtx) {
+    mtnCtx.fillStyle = '#D0D8E0';
+    mtnCtx.fillRect(0, 0, 256, 256);
+
+    for (let x = 0; x < 256; x += 4) {
+      const cliffBand = Math.sin(x * 0.16) * 18 + Math.cos(x * 0.43) * 10;
+      const shade = Math.round(188 + cliffBand);
+      mtnCtx.fillStyle = `rgb(${shade - 6}, ${shade}, ${shade + 7})`;
+      mtnCtx.fillRect(x, 0, 4, 256);
+    }
+
+    // Diagonal rock fractures & pale limestone ledges
+    for (let i = 0; i < 95; i++) {
+      const rx = (i * 41) % 256;
+      const ry = (i * 67) % 256;
+      mtnCtx.strokeStyle = i % 3 === 0 ? 'rgba(242, 248, 252, 0.42)' : 'rgba(64, 76, 92, 0.36)';
+      mtnCtx.lineWidth = 1.5 + (i % 3);
+      mtnCtx.beginPath();
+      mtnCtx.moveTo(rx, ry);
+      mtnCtx.lineTo(rx + ((i % 2 === 0 ? 1 : -1) * 14), ry + 26 + (i % 18));
+      mtnCtx.stroke();
+    }
+  }
+
   cachedWoodlandTextures = {
     barkMap: finalizeTexture(barkCanvas, 1, 2),
     mossRoofMap: finalizeTexture(roofCanvas, 2, 2),
     thatchRoofMap: finalizeTexture(thatchCanvas, 2, 2),
     woodPlankMap: finalizeTexture(plankCanvas, 1, 1),
     cobblePathMap: finalizeTexture(cobbleCanvas, 2, 32),
+    meadowGroundMap: finalizeTexture(meadowCanvas, 22, 22),
+    mountainRockMap: finalizeTexture(mtnCanvas, 10, 2),
     plasterWallMap: finalizeTexture(plasterCanvas, 1, 1),
     oakLeafCardMap: finalizeSpriteTexture(leafCanvas),
     oakUnderLeafCardMap: finalizeSpriteTexture(underLeafCanvas),

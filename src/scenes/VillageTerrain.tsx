@@ -39,7 +39,6 @@ export function VillageTerrain({
   const pond2Ref = useRef<THREE.Mesh>(null);
   const streamSurfaceRef = useRef<THREE.Mesh>(null);
   const rippleGroupRef = useRef<THREE.Group>(null);
-  const lilyGroupRef = useRef<THREE.Group>(null);
 
   const terrainGeometry = useMemo(() => {
     const width = 250;
@@ -96,7 +95,7 @@ export function VillageTerrain({
     return geo;
   }, []);
 
-  const { riverBedGeo, riverWaterGeo, riverShimmers, longBankRocks, longStreamStones, streamLilyPads, sideBridge } = useMemo(() => {
+  const { riverBedGeo, riverWaterGeo, riverShimmers, longBankRocks, longStreamStones, sideBridge } = useMemo(() => {
     const samples = 160;
     const bedHalfW = 3.9;
     const waterHalfW = 3.15;
@@ -108,7 +107,6 @@ export function VillageTerrain({
     const shimmers: { pos: [number, number, number]; rotY: number; len: number }[] = [];
     const bRocks: { pos: [number, number, number]; scale: [number, number, number]; rot: number; color: string }[] = [];
     const sStones: { pos: [number, number, number]; scale: [number, number, number]; color: string }[] = [];
-    const lilyPads: { pos: [number, number, number]; scale: number; rot: number; hasFlower: boolean }[] = [];
     const rockColors = ['#9A988E', '#83817A', '#B2ABA0', '#75746C'];
 
     for (let i = 0; i <= samples; i++) {
@@ -157,24 +155,14 @@ export function VillageTerrain({
         }
       }
 
-      // Stones & floating woodland lily pads along the stream current
-      if (i % 9 === 0 && distToBridge > 5.0 && Math.abs(pt.x) < 75) {
-        const lat = (i % 2 === 0 ? 1 : -1) * (0.7 + (i % 3) * 0.45);
+      // Natural smooth stream stones along the riverbed & shorelines (no flowers inside the river)
+      if (i % 7 === 0 && distToBridge > 4.8 && Math.abs(pt.x) < 75) {
+        const lat = (i % 2 === 0 ? 1 : -1) * (0.65 + (i % 3) * 0.48);
         const sp = pt.clone().addScaledVector(perp, lat);
         sStones.push({
-          pos: [sp.x, -0.01, sp.z],
-          scale: [0.58 + (i % 2) * 0.14, 0.22, 0.46],
+          pos: [sp.x, -0.025, sp.z],
+          scale: [0.56 + (i % 3) * 0.14, 0.2, 0.44 + (i % 2) * 0.08],
           color: rockColors[(i + 1) % rockColors.length],
-        });
-      }
-      if (i % 5 === 2 && distToBridge > 4.2 && Math.abs(pt.x) < 42) {
-        const lat = (i % 2 === 0 ? -1 : 1) * (0.9 + (i % 3) * 0.42);
-        const lp = pt.clone().addScaledVector(perp, lat);
-        lilyPads.push({
-          pos: [lp.x, -0.02, lp.z],
-          scale: 0.42 + (i % 3) * 0.12,
-          rot: (i * 1.1) % (Math.PI * 2),
-          hasFlower: i % 10 === 2,
         });
       }
     }
@@ -203,7 +191,6 @@ export function VillageTerrain({
       riverShimmers: shimmers,
       longBankRocks: bRocks,
       longStreamStones: sStones,
-      streamLilyPads: lilyPads,
       sideBridge: sBridge,
     };
   }, []);
@@ -371,14 +358,126 @@ export function VillageTerrain({
     return { planks, railSegments, posts };
   }, []);
 
+  // Sculpted 3D Dolomites Alpine Mountain Massif + Forested Foothill Ridges (matching uploaded alpine photo)
+  const { dolomiteMountainGeo, alpineFoothillsGeo } = useMemo(() => {
+    // 1. Towering Jagged Dolomite Peaks & Scree Slopes along back horizon (x = -148..+148, z = -156..-108)
+    const mGeo = new THREE.PlaneGeometry(296, 52, 136, 26);
+    mGeo.rotateX(-Math.PI / 2);
+    mGeo.translate(0, 0, -134);
+
+    const mPos = mGeo.attributes.position;
+    const mCol = new Float32Array(mPos.count * 3);
+
+    // Asymmetric Dolomite peak spires matching photo skyline (left grand massif, central notch, sawtooth right towers)
+    const peaks = [
+      { cx: -115, w: 18, h: 38 },
+      { cx: -86, w: 14, h: 49 },
+      { cx: -60, w: 17, h: 44 },
+      { cx: -32, w: 15, h: 52 },
+      { cx: -6, w: 14, h: 32 },
+      { cx: 18, w: 12, h: 43 },
+      { cx: 40, w: 11, h: 48 },
+      { cx: 62, w: 12, h: 45 },
+      { cx: 86, w: 14, h: 47 },
+      { cx: 116, w: 18, h: 37 },
+    ];
+
+    const cScree = new THREE.Color('#B4BEC7');
+    const cCliff = new THREE.Color('#6D7987');
+    const cDeepCliff = new THREE.Color('#4B5764');
+    const cSunPeak = new THREE.Color('#97A4B2');
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < mPos.count; i++) {
+      const x = mPos.getX(i);
+      const z = mPos.getZ(i);
+      // z runs from -160 (back) to -108 (front valley apron)
+      const zFrac = THREE.MathUtils.clamp((z - -160) / 52, 0, 1);
+      // Ridge crest peaks around z = -140 (zFrac ~ 0.38) and slopes cleanly forward/backward
+      const depthEnv = Math.sin(zFrac * Math.PI);
+      const frontScreeBias = THREE.MathUtils.clamp(1 - Math.abs(zFrac - 0.42) / 0.56, 0, 1);
+
+      let peakH = 8;
+      for (const pk of peaks) {
+        const d = Math.abs(x - pk.cx) / pk.w;
+        if (d < 1.8) {
+          peakH = Math.max(peakH, pk.h * Math.exp(-d * d * 0.92));
+        }
+      }
+
+      // Sharp jagged alpine ridges + vertical limestone gullies
+      const sawtooth =
+        (1 - Math.abs(Math.sin(x * 0.145 + 0.4))) * 7.2 +
+        (1 - Math.abs(Math.sin(x * 0.31 - z * 0.08))) * 3.4;
+      const gully = Math.sin(x * 0.52 + z * 0.18) * 1.9 * (1 - zFrac * 0.5);
+      const y = Math.max(0, (peakH + sawtooth + gully) * Math.pow(depthEnv, 0.72) * (0.45 + 0.55 * frontScreeBias) - 1.5);
+      mPos.setY(i, y);
+
+      const rel = THREE.MathUtils.clamp(y / 44, 0, 1);
+      if (zFrac > 0.68 || rel < 0.32) {
+        // Pale scree & talus chutes sweeping down into foothills
+        tmpCol.copy(cScree).lerp(cCliff, THREE.MathUtils.clamp((rel - 0.12) * 1.8, 0, 0.65));
+      } else if (rel > 0.72) {
+        tmpCol.copy(cCliff).lerp(cSunPeak, (rel - 0.72) * 2.5);
+      } else {
+        const fluteShade = Math.sin(x * 0.42 + z * 0.2) * 0.5 + 0.5;
+        tmpCol.copy(cDeepCliff).lerp(cCliff, fluteShade * 0.85);
+      }
+      mCol[i * 3] = tmpCol.r;
+      mCol[i * 3 + 1] = tmpCol.g;
+      mCol[i * 3 + 2] = tmpCol.b;
+    }
+    mGeo.setAttribute('color', new THREE.BufferAttribute(mCol, 3));
+    mGeo.computeVertexNormals();
+
+    // 2. Fore-Alpine Pine Forest Foothills Sweeping Left & Right In Front of the Peaks (matching photo)
+    const fGeo = new THREE.PlaneGeometry(250, 44, 110, 20);
+    fGeo.rotateX(-Math.PI / 2);
+    fGeo.translate(0, 0, -108);
+
+    const fPos = fGeo.attributes.position;
+    const fCol = new Float32Array(fPos.count * 3);
+    const cPineDark = new THREE.Color('#194626');
+    const cPineMid = new THREE.Color('#255D33');
+    const cMeadowSlope = new THREE.Color('#3F8342');
+
+    for (let i = 0; i < fPos.count; i++) {
+      const x = fPos.getX(i);
+      const z = fPos.getZ(i);
+      const zNorm = THREE.MathUtils.clamp((z - -130) / 44, 0, 1);
+      const crossEnv = Math.sin(zNorm * Math.PI);
+      const absX = Math.abs(x);
+      // V-shaped alpine valley opening in center, rising high on left (-x) and right (+x)
+      const shoulderLift = Math.pow(THREE.MathUtils.clamp((absX - 10) / 85, 0, 1), 1.12) * 26;
+      const centerSaddle = Math.exp(-(x * x) / (28 * 28)) * 9.5;
+      const undulation = Math.sin(x * 0.085 + z * 0.07) * 2.2 + Math.cos(x * 0.17) * 1.1;
+      const y = Math.max(0, (shoulderLift + centerSaddle + undulation) * crossEnv);
+      fPos.setY(i, y);
+
+      const forestShade = Math.sin(x * 0.3 + z * 0.25) * 0.5 + 0.5;
+      if (y < 5.5 && absX < 36) {
+        tmpCol.copy(cMeadowSlope).lerp(cPineMid, y / 5.5);
+      } else {
+        tmpCol.copy(cPineDark).lerp(cPineMid, forestShade * 0.78);
+      }
+      fCol[i * 3] = tmpCol.r;
+      fCol[i * 3 + 1] = tmpCol.g;
+      fCol[i * 3 + 2] = tmpCol.b;
+    }
+    fGeo.setAttribute('color', new THREE.BufferAttribute(fCol, 3));
+    fGeo.computeVertexNormals();
+
+    return { dolomiteMountainGeo: mGeo, alpineFoothillsGeo: fGeo };
+  }, []);
+
   const bridgeCornerFlowers = useMemo(
     () => [
-      { pos: [-3.9, 0.28, -5.2] as [number, number, number], color: '#FF7062' },
-      { pos: [-4.4, 0.24, -4.7] as [number, number, number], color: '#FFA0B4' },
-      { pos: [3.8, 0.28, 5.1] as [number, number, number], color: '#FF6B5C' },
-      { pos: [4.5, 0.25, 4.6] as [number, number, number], color: '#FFB0C2' },
-      { pos: [-5.6, 0.24, 3.3] as [number, number, number], color: '#FF85A1' },
-      { pos: [5.9, 0.24, -3.2] as [number, number, number], color: '#FF94A8' },
+      { pos: [-4.1, 0.28, -5.2] as [number, number, number], color: '#FF7062' },
+      { pos: [-4.6, 0.24, -4.8] as [number, number, number], color: '#FFA0B4' },
+      { pos: [4.0, 0.28, 5.1] as [number, number, number], color: '#FF6B5C' },
+      { pos: [4.6, 0.25, 4.7] as [number, number, number], color: '#FFB0C2' },
+      { pos: [-5.8, 0.24, 4.2] as [number, number, number], color: '#FF85A1' },
+      { pos: [6.0, 0.24, -4.2] as [number, number, number], color: '#FF94A8' },
     ],
     []
   );
@@ -398,9 +497,6 @@ export function VillageTerrain({
       rippleGroupRef.current.position.y = Math.sin(t * 2.2) * 0.012;
       rippleGroupRef.current.position.x = Math.sin(t * 0.6) * 0.35;
     }
-    if (lilyGroupRef.current) {
-      lilyGroupRef.current.position.y = Math.sin(t * 1.7) * 0.016;
-    }
   });
 
   const puddlePositions = useMemo(() => {
@@ -416,9 +512,14 @@ export function VillageTerrain({
 
   return (
     <group>
-      {/* Rolling valley & hills terrain */}
+      {/* Realistic textured meadow valley & hills terrain */}
       <mesh geometry={terrainGeometry} receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.86} metalness={0.02} />
+        <meshStandardMaterial
+          map={textures.meadowGroundMap}
+          vertexColors
+          roughness={0.93}
+          metalness={0.01}
+        />
       </mesh>
 
       {/* Continuous warm cobblestone trail */}
@@ -490,22 +591,27 @@ export function VillageTerrain({
         </mesh>
       ))}
 
-      {/* Long Horizon-to-Horizon Winding 3D River with Realistic Depth & Clear Water */}
+      {/* Long Horizon-to-Horizon Winding Alpine River (realistic clear water, pebbles & rocks; no flowers in stream) */}
       <mesh geometry={riverBedGeo} receiveShadow>
-        <meshStandardMaterial color="#124758" roughness={0.9} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          map={textures.mountainRockMap}
+          color="#243F49"
+          roughness={0.92}
+          side={THREE.DoubleSide}
+        />
       </mesh>
       <mesh ref={streamSurfaceRef} geometry={riverWaterGeo} receiveShadow>
         <meshPhysicalMaterial
-          color="#1D95B8"
+          color="#258CA6"
           emissive="#093849"
-          emissiveIntensity={0.14}
-          roughness={0.05}
-          metalness={0.18}
+          emissiveIntensity={0.12}
+          roughness={0.04}
+          metalness={0.22}
           clearcoat={1}
-          clearcoatRoughness={0.06}
-          reflectivity={0.9}
+          clearcoatRoughness={0.05}
+          reflectivity={0.94}
           transparent
-          opacity={0.84}
+          opacity={0.82}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -516,8 +622,8 @@ export function VillageTerrain({
             position={sh.pos}
             rotation={[-Math.PI / 2, 0, sh.rotY + Math.PI / 2]}
           >
-            <capsuleGeometry args={[0.045, sh.len, 4, 8]} />
-            <meshBasicMaterial color="#D6F8FF" transparent opacity={0.42} />
+            <capsuleGeometry args={[0.04, sh.len, 4, 8]} />
+            <meshBasicMaterial color="#DDF8FF" transparent opacity={0.34} />
           </mesh>
         ))}
       </group>
@@ -531,41 +637,9 @@ export function VillageTerrain({
           receiveShadow
         >
           <dodecahedronGeometry args={[0.75, 1]} />
-          <meshStandardMaterial color={rock.color} roughness={0.88} />
+          <meshStandardMaterial map={textures.mountainRockMap} color={rock.color} roughness={0.9} />
         </mesh>
       ))}
-      <group ref={lilyGroupRef}>
-        {streamLilyPads.map((pad, li) => (
-          <group key={`lily-${li}`} position={pad.pos} rotation={[0, pad.rot, 0]} scale={pad.scale}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <circleGeometry args={[1, 14, 0, Math.PI * 1.84]} />
-              <meshStandardMaterial color="#3AA14A" roughness={0.68} />
-            </mesh>
-            {pad.hasFlower && (
-              <group position={[0.15, 0.08, 0.1]}>
-                {[0, 1, 2, 3, 4, 5].map((pi) => {
-                  const a = (pi * Math.PI) / 3;
-                  return (
-                    <mesh
-                      key={pi}
-                      position={[Math.cos(a) * 0.16, 0.05, Math.sin(a) * 0.16]}
-                      rotation={[0.45 * Math.sin(a), -a, -0.45 * Math.cos(a)]}
-                      scale={[0.85, 0.45, 1.35]}
-                    >
-                      <sphereGeometry args={[0.12, 6, 6]} />
-                      <meshStandardMaterial color="#F79BB9" roughness={0.48} />
-                    </mesh>
-                  );
-                })}
-                <mesh position={[0, 0.09, 0]}>
-                  <cylinderGeometry args={[0.07, 0.08, 0.06, 8]} />
-                  <meshStandardMaterial color="#F4C542" roughness={0.45} />
-                </mesh>
-              </group>
-            )}
-          </group>
-        ))}
-      </group>
 
       {/* Secondary Background Woodland Footbridge (Vista Depth) */}
       <group position={sideBridge.pos} rotation={[0, sideBridge.rotY, 0]} scale={0.82}>
@@ -601,23 +675,33 @@ export function VillageTerrain({
           receiveShadow
         >
           <dodecahedronGeometry args={[0.68, 1]} />
-          <meshStandardMaterial color={stone.color} roughness={0.78} />
+          <meshStandardMaterial map={textures.mountainRockMap} color={stone.color} roughness={0.82} />
         </mesh>
       ))}
 
-      {/* Distant Atmospheric Mountain Backdrop (matching Photo 3 valley ridge) */}
-      <group position={[0, 0, -135]}>
-        {[
-          [-68, 16, 0, 32, '#4F897B'],
-          [-24, 21, -8, 38, '#58978E'],
-          [18, 26, -12, 42, '#66A6A1'],
-          [66, 18, -2, 34, '#538E83'],
-        ].map(([mx, mh, mz, mr, col], mi) => (
-          <mesh key={`mtn-${mi}`} position={[mx as number, (mh as number) * 0.72, mz as number]}>
-            <coneGeometry args={[mr as number, (mh as number) * 1.6, 7]} />
-            <meshStandardMaterial color={col as string} roughness={0.95} />
-          </mesh>
-        ))}
+      {/* Sculpted Jagged Dolomites Alpine Mountain Massif + Forested Valley Foothills (matching reference photo) */}
+      <group>
+        <mesh geometry={alpineFoothillsGeo} receiveShadow>
+          <meshStandardMaterial
+            map={textures.meadowGroundMap}
+            vertexColors
+            roughness={0.94}
+            metalness={0.01}
+          />
+        </mesh>
+        <mesh geometry={dolomiteMountainGeo}>
+          <meshStandardMaterial
+            map={textures.mountainRockMap}
+            vertexColors
+            roughness={0.94}
+            metalness={0.02}
+          />
+        </mesh>
+        {/* Soft Atmospheric Alpine Mist Band Along Mountain Base */}
+        <mesh position={[0, 9.5, -116]}>
+          <planeGeometry args={[280, 19]} />
+          <meshBasicMaterial color="#D5E3EE" transparent opacity={0.22} depthWrite={false} />
+        </mesh>
       </group>
 
       {/* Curve-Aligned 3D Arched Wooden Bridge */}
@@ -719,27 +803,24 @@ export function VillageTerrain({
         <mesh ref={pond1Ref} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} receiveShadow>
           <circleGeometry args={[3.9, 24]} />
           <meshPhysicalMaterial
-            color="#229EC2"
-            roughness={0.05}
-            metalness={0.18}
+            color="#258CA6"
+            roughness={0.04}
+            metalness={0.22}
             clearcoat={1}
-            clearcoatRoughness={0.06}
+            clearcoatRoughness={0.05}
             transparent
-            opacity={0.84}
+            opacity={0.82}
           />
         </mesh>
-        <mesh position={[-1.2, 0.09, 0.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.55, 12]} />
-          <meshStandardMaterial color="#36A852" />
-        </mesh>
-        <mesh position={[-1.2, 0.18, 0.8]}>
-          <sphereGeometry args={[0.2, 8, 8]} />
-          <meshStandardMaterial color="#E96B9A" />
-        </mesh>
-        <mesh position={[1.4, 0.09, -0.7]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.48, 12]} />
-          <meshStandardMaterial color="#36A852" />
-        </mesh>
+        {[
+          [-1.5, 0.04, 1.3, 0.42],
+          [1.6, 0.04, -1.1, 0.36],
+        ].map(([sx, sy, sz, sr], si) => (
+          <mesh key={si} position={[sx, sy, sz]} scale={[1.3, 0.45, 1.0]}>
+            <dodecahedronGeometry args={[sr, 1]} />
+            <meshStandardMaterial map={textures.mountainRockMap} color="#8D8B84" roughness={0.88} />
+          </mesh>
+        ))}
       </group>
 
       <group position={[-12.5, 0, -39]}>
@@ -754,18 +835,18 @@ export function VillageTerrain({
         <mesh ref={pond2Ref} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} receiveShadow>
           <circleGeometry args={[3.6, 24]} />
           <meshPhysicalMaterial
-            color="#229EC2"
-            roughness={0.05}
-            metalness={0.18}
+            color="#258CA6"
+            roughness={0.04}
+            metalness={0.22}
             clearcoat={1}
-            clearcoatRoughness={0.06}
+            clearcoatRoughness={0.05}
             transparent
-            opacity={0.84}
+            opacity={0.82}
           />
         </mesh>
-        <mesh position={[0.9, 0.09, 0.9]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.5, 12]} />
-          <meshStandardMaterial color="#36A852" />
+        <mesh position={[1.1, 0.04, 1.1]} scale={[1.2, 0.45, 0.9]}>
+          <dodecahedronGeometry args={[0.38, 1]} />
+          <meshStandardMaterial map={textures.mountainRockMap} color="#8D8B84" roughness={0.88} />
         </mesh>
       </group>
 

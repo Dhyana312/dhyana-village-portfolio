@@ -14,49 +14,104 @@ const CAR_BURGUNDY = '#9E241E';
 const CAR_BURGUNDY_DARK = '#761814';
 const BRASS = '#DFB15B';
 const CHROME = '#E4E7EC';
-const TIRE_BLACK = '#1E1F22';
 const LEATHER_CREAM = '#EAD8B8';
 const LEATHER_TRIM = '#7A4826';
 
 function SpokedWheel({
   position,
+  side,
   spinRef,
   steerAngle = 0,
 }: {
   position: [number, number, number];
+  side: 1 | -1;
   spinRef: React.RefObject<THREE.Group | null>;
   steerAngle?: number;
 }) {
+  // Lathe automotive rubber tyre with flat tread band, chamfered shoulders, and recessed sidewalls
+  const tyreGeo = useMemo(() => {
+    const profile: THREE.Vector2[] = [
+      new THREE.Vector2(0.22, -0.105),
+      new THREE.Vector2(0.245, -0.115),
+      new THREE.Vector2(0.355, -0.112),
+      new THREE.Vector2(0.382, -0.095),
+      new THREE.Vector2(0.388, -0.07),
+      new THREE.Vector2(0.388, 0.07),
+      new THREE.Vector2(0.382, 0.095),
+      new THREE.Vector2(0.355, 0.112),
+      new THREE.Vector2(0.245, 0.115),
+      new THREE.Vector2(0.22, 0.105),
+      new THREE.Vector2(0.22, -0.105),
+    ];
+    const geo = new THREE.LatheGeometry(profile, 36);
+    geo.rotateZ(Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
+
+  const lugPositions = useMemo(() => {
+    return Array.from({ length: 5 }).map((_, i) => {
+      const a = (i / 5) * Math.PI * 2;
+      return [side * 0.092, Math.cos(a) * 0.095, Math.sin(a) * 0.095] as [number, number, number];
+    });
+  }, [side]);
+
+  const treadLugs = useMemo(() => {
+    return Array.from({ length: 16 }).map((_, i) => {
+      const a = (i / 16) * Math.PI * 2;
+      return { y: Math.cos(a) * 0.386, z: Math.sin(a) * 0.386, rotX: -a };
+    });
+  }, []);
+
   return (
     <group position={position} rotation={[0, steerAngle, 0]}>
       <group ref={spinRef}>
-        {/* Tire torus */}
-        <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
-          <torusGeometry args={[0.31, 0.11, 12, 24]} />
-          <meshStandardMaterial color={TIRE_BLACK} roughness={0.82} />
+        {/* Proper Rounded-Shoulder Wide Black Rubber Tyre */}
+        <mesh geometry={tyreGeo} castShadow receiveShadow>
+          <meshStandardMaterial color="#17181B" roughness={0.78} metalness={0.05} />
         </mesh>
-        {/* Outer chrome rim */}
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.23, 0.23, 0.15, 20]} />
-          <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.22} />
-        </mesh>
-        {/* Dark inner dish */}
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.19, 0.19, 0.165, 18]} />
-          <meshStandardMaterial color="#1E2024" roughness={0.65} />
-        </mesh>
-        {/* Cross wire spokes */}
-        {[0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4].map((ang, i) => (
-          <mesh key={i} rotation={[ang, 0, 0]}>
-            <boxGeometry args={[0.18, 0.36, 0.024]} />
-            <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+
+        {/* Subtle Circumferential Tread Ribs for Visible Rotation */}
+        {treadLugs.map((tl, ti) => (
+          <mesh key={`tread-${ti}`} position={[0, tl.y, tl.z]} rotation={[tl.rotX, 0, 0]}>
+            <boxGeometry args={[0.17, 0.012, 0.032]} />
+            <meshStandardMaterial color="#0F1012" roughness={0.85} />
           </mesh>
         ))}
-        {/* Center knock-off hubcap */}
+
+        {/* Deep Alloy / Gunmetal Inner Rim Barrel */}
         <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.06, 0.06, 0.22, 12]} />
-          <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.18} />
+          <cylinderGeometry args={[0.222, 0.222, 0.165, 28]} />
+          <meshStandardMaterial color="#252930" metalness={0.62} roughness={0.38} />
         </mesh>
+
+        {/* Machined Chrome Outer & Inner Rim Lip Rings */}
+        {[side * 0.088, -side * 0.082].map((rx, ri) => (
+          <mesh key={`lip-${ri}`} position={[rx, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.222, 0.015, 8, 28]} />
+            <meshStandardMaterial color={CHROME} metalness={0.88} roughness={0.2} />
+          </mesh>
+        ))}
+
+        {/* 8 Crisp Metallic Rim Spokes */}
+        {[0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4].map((ang, i) => (
+          <mesh key={`spoke-${i}`} position={[side * 0.068, 0, 0]} rotation={[ang, 0, 0]}>
+            <boxGeometry args={[0.028, 0.42, 0.034]} />
+            <meshStandardMaterial color={CHROME} metalness={0.86} roughness={0.22} />
+          </mesh>
+        ))}
+
+        {/* Center Chrome/Brass Knock-Off Hubcap & 5 Lug Bolts */}
+        <mesh position={[side * 0.08, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.072, 0.078, 0.05, 16]} />
+          <meshStandardMaterial color={BRASS} metalness={0.85} roughness={0.22} />
+        </mesh>
+        {lugPositions.map((lp, li) => (
+          <mesh key={`lug-${li}`} position={lp} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.022, 8]} />
+            <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
+          </mesh>
+        ))}
       </group>
     </group>
   );
@@ -336,11 +391,19 @@ export function VintageCar3D({
         <meshStandardMaterial color={CHROME} metalness={0.9} roughness={0.2} />
       </mesh>
 
-      {/* Four Spoked Wheels */}
-      <SpokedWheel position={[0.74, 0.42, 0.96]} spinRef={flWheelRef} steerAngle={steerAngle} />
-      <SpokedWheel position={[-0.74, 0.42, 0.96]} spinRef={frWheelRef} steerAngle={steerAngle} />
-      <SpokedWheel position={[0.74, 0.42, -0.96]} spinRef={rlWheelRef} />
-      <SpokedWheel position={[-0.74, 0.42, -0.96]} spinRef={rrWheelRef} />
+      {/* Front & Rear Steel Axles Connecting Wheels to Frame */}
+      {[0.96, -0.96].map((az, ai) => (
+        <mesh key={`axle-${ai}`} position={[0, 0.388, az]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.036, 0.036, 1.54, 10]} />
+          <meshStandardMaterial color="#2A2D32" metalness={0.6} roughness={0.45} />
+        </mesh>
+      ))}
+
+      {/* Four Proportionate Vehicle Tyres & Detailed Rims Touching Road Surface Cleanly */}
+      <SpokedWheel position={[0.79, 0.388, 0.96]} side={1} spinRef={flWheelRef} steerAngle={steerAngle} />
+      <SpokedWheel position={[-0.79, 0.388, 0.96]} side={-1} spinRef={frWheelRef} steerAngle={steerAngle} />
+      <SpokedWheel position={[0.79, 0.388, -0.96]} side={1} spinRef={rlWheelRef} />
+      <SpokedWheel position={[-0.79, 0.388, -0.96]} side={-1} spinRef={rrWheelRef} />
     </group>
   );
 }

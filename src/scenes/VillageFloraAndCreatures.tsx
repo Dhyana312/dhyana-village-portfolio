@@ -96,6 +96,21 @@ function isClearOfBuildings(x: number, z: number, minRadius = 6.2): boolean {
  * 95 bushes, and 165 stylized trees distributed consistently throughout the entire world
  * (including past the bridge and across the far horizon).
  */
+const HERO_TREE_ANCHORS: { x: number; z: number; minRadius: number }[] = [
+  { x: -8.2, z: 30, minRadius: 3.4 },
+  { x: 8.5, z: 30, minRadius: 3.4 },
+  { x: -8.2, z: 13, minRadius: 3.4 },
+  { x: 8.2, z: 11, minRadius: 3.4 },
+  { x: -8.6, z: -2, minRadius: 3.4 },
+  { x: 8.6, z: -1.5, minRadius: 3.4 },
+  { x: -8.2, z: -24, minRadius: 3.4 },
+  { x: 8.2, z: -25, minRadius: 3.4 },
+  { x: -8.2, z: -46, minRadius: 3.4 },
+  { x: 8.2, z: -47, minRadius: 3.4 },
+  { x: -8.2, z: -68, minRadius: 3.4 },
+  { x: 8.2, z: -69, minRadius: 3.4 },
+];
+
 interface InstancedMeadowFloraProps {
   reducedMotion: boolean;
   windSpeedKmh: number;
@@ -103,8 +118,8 @@ interface InstancedMeadowFloraProps {
 
 function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFloraProps) {
   const textures = useMemo(() => getWoodlandTextures(), []);
-  const leafCanopyGeo = useMemo(() => createBotanicalClusterGeometry(2.6, 2.35, true), []);
-  const shrubClusterGeo = useMemo(() => createBotanicalClusterGeometry(1.75, 1.35, false), []);
+  const leafCanopyGeo = useMemo(() => createBotanicalClusterGeometry(1.75, 1.55, true), []);
+  const shrubClusterGeo = useMemo(() => createBotanicalClusterGeometry(1.45, 1.15, false), []);
   const grassClusterGeo = useMemo(() => createBotanicalClusterGeometry(0.95, 0.72, false), []);
   const flowerClusterGeo = useMemo(() => createBotanicalClusterGeometry(0.76, 0.76, false), []);
 
@@ -122,8 +137,24 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
     const fl: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
     const gr: { x: number; y: number; z: number; scale: number; rot: number }[] = [];
     const bs: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
-    const oakList: { x: number; y: number; z: number; scale: number; rotY: number; paletteIdx: number }[] = [];
-    const pineList: { x: number; y: number; z: number; scale: number; color: THREE.Color }[] = [];
+    const oakList: {
+      x: number;
+      y: number;
+      z: number;
+      heightScale: number;
+      widthScale: number;
+      rotY: number;
+      paletteIdx: number;
+      variant: number;
+    }[] = [];
+    const pineList: {
+      x: number;
+      y: number;
+      z: number;
+      heightScale: number;
+      widthScale: number;
+      color: THREE.Color;
+    }[] = [];
 
     const rand = (seed: number) => {
       const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
@@ -187,33 +218,51 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       });
     }
 
-    // Place realistic branching oak trees + tall smooth rounded cypress trees (168 total)
+    // Place 112 individually spaced natural trees with clear visible air gaps between canopies
     const cypressGreens = ['#247D3E', '#2D8D46', '#1D6B35'];
+    const placedTrees: { x: number; z: number; minRadius: number }[] = [...HERO_TREE_ANCHORS];
     attempts = 0;
     let totalPlaced = 0;
-    while (totalPlaced < 168 && attempts < 4200) {
+    while (totalPlaced < 112 && attempts < 8500) {
       attempts++;
       const isHorizonBackdrop = attempts % 5 === 0;
       const side = attempts % 2 === 0 ? 1 : -1;
       const x = isHorizonBackdrop
-        ? (rand(attempts * 8.9) - 0.5) * 76
-        : side * (11.5 + rand(attempts * 9.3) * 38);
+        ? (rand(attempts * 8.9) - 0.5) * 84
+        : side * (12.0 + rand(attempts * 9.3) * 44);
       const z = isHorizonBackdrop
-        ? -88 - rand(attempts * 10.1) * 34
-        : 48 - rand(attempts * 10.7) * 165;
-      if (distanceToTrail(x, z) < 5.5) continue;
-      if (distanceToRiver(x, z) < 6.1) continue;
-      if (!isClearOfBuildings(x, z, 6.8)) continue;
+        ? -88 - rand(attempts * 10.1) * 38
+        : 48 - rand(attempts * 10.7) * 168;
+      if (distanceToTrail(x, z) < 6.0) continue;
+      if (distanceToRiver(x, z) < 6.4) continue;
+      if (!isClearOfBuildings(x, z, 7.2)) continue;
+
+      const isSlender = (totalPlaced + 1) % 3 === 0;
+      const widthScale = isSlender
+        ? 0.72 + rand(attempts * 11.4) * 0.36
+        : 0.78 + rand(attempts * 11.4) * 0.44;
+      const heightScale = isSlender
+        ? 0.92 + rand(attempts * 12.6) * 0.62
+        : 0.85 + rand(attempts * 12.6) * 0.52;
+      const myRadius = (isSlender ? 1.8 : 2.55) * widthScale;
+
+      // Enforce clear separation between all neighbouring trees so canopies never merge
+      const tooClose = placedTrees.some(
+        (other) => Math.hypot(x - other.x, z - other.z) < myRadius + other.minRadius + 2.35
+      );
+      if (tooClose) continue;
+
+      placedTrees.push({ x, z, minRadius: myRadius });
       const y = getTerrainHeight(x, z);
-      const scale = 0.92 + rand(attempts * 11.4) * 0.78;
       totalPlaced++;
 
-      if (totalPlaced % 4 === 0) {
+      if (isSlender) {
         pineList.push({
           x,
           y,
           z,
-          scale,
+          heightScale,
+          widthScale,
           color: new THREE.Color(cypressGreens[totalPlaced % cypressGreens.length]),
         });
       } else {
@@ -221,9 +270,11 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
           x,
           y,
           z,
-          scale,
+          heightScale,
+          widthScale,
           rotY: rand(attempts * 19.3) * Math.PI * 2,
           paletteIdx: totalPlaced % 3,
+          variant: totalPlaced % 3,
         });
       }
     }
@@ -284,55 +335,68 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       bushRef.current.computeBoundingSphere();
     }
 
-    // Natural Branching Oak Trees: curved trunk + 3 limbs + 7 layered botanical leaf-cluster cards
+    // Individual Branching Trees: varied height/width, distinct forked branches & self-contained leaf clusters
     if (oakTrunksRef.current && oakBranchesRef.current && oakCanopyRef.current) {
       const canopyShades = [
-        ['#6EA85C', '#86BE6B', '#9CCF79', '#B2DD8C', '#7BB464'],
-        ['#5E984F', '#75AE5E', '#8FC470', '#A4D480', '#6DA659'],
-        ['#78B162', '#8FC773', '#A6D884', '#B9E294', '#81B96A'],
+        ['#66A156', '#7CB564', '#92C772', '#A6D684', '#74AE60'],
+        ['#58924A', '#6FA959', '#87BE6A', '#9ACE7B', '#67A054'],
+        ['#70AA5C', '#86C06D', '#9CD27E', '#B0DC8E', '#7AB465'],
       ];
-      const puffOffsets: [number, number, number, number][] = [
-        [0, 4.15, 0, 1.38],
-        [-1.08, 3.25, 0.52, 1.14],
-        [1.08, 3.3, -0.45, 1.16],
-        [0.24, 3.4, 1.05, 1.1],
-        [-0.28, 3.42, -1.02, 1.08],
+      const puffVariants: [number, number, number, number][][] = [
+        [
+          [0, 3.65, 0, 1.05],
+          [-0.78, 3.02, 0.38, 0.88],
+          [0.78, 3.08, -0.34, 0.9],
+          [0.2, 3.16, 0.74, 0.84],
+          [-0.22, 3.18, -0.72, 0.82],
+        ],
+        [
+          [0.08, 3.9, -0.05, 0.98],
+          [-0.7, 3.15, 0.32, 0.84],
+          [0.74, 3.22, -0.28, 0.86],
+          [0.18, 2.95, 0.68, 0.8],
+          [-0.2, 3.45, -0.66, 0.82],
+        ],
+        [
+          [-0.06, 3.48, 0.04, 1.12],
+          [-0.84, 2.92, 0.34, 0.88],
+          [0.82, 2.98, -0.36, 0.86],
+          [0.22, 3.05, 0.76, 0.84],
+          [-0.2, 3.08, -0.74, 0.8],
+        ],
       ];
 
       oaks.forEach((oak, i) => {
-        // Trunk
-        dummy.position.set(oak.x, oak.y + 1.25 * oak.scale, oak.z);
+        const hs = oak.heightScale;
+        const ws = oak.widthScale;
+        dummy.position.set(oak.x, oak.y + 1.25 * hs, oak.z);
         dummy.rotation.set(0, oak.rotY, 0);
-        dummy.scale.setScalar(oak.scale);
+        dummy.scale.set(ws, hs, ws);
         dummy.updateMatrix();
         oakTrunksRef.current!.setMatrixAt(i, dummy.matrix);
 
-        // 3 spreading branches angling out from y = 2.05
+        // 3 spreading branches directly beneath canopy clusters
         for (let bi = 0; bi < 3; bi++) {
           const ang = oak.rotY + bi * ((Math.PI * 2) / 3);
-          const bx = oak.x + Math.cos(ang) * 0.48 * oak.scale;
-          const bz = oak.z + Math.sin(ang) * 0.48 * oak.scale;
-          dummy.position.set(bx, oak.y + 2.38 * oak.scale, bz);
+          const bx = oak.x + Math.cos(ang) * 0.42 * ws;
+          const bz = oak.z + Math.sin(ang) * 0.42 * ws;
+          dummy.position.set(bx, oak.y + 2.35 * hs, bz);
           dummy.rotation.set(Math.sin(ang) * 0.62, ang, -Math.cos(ang) * 0.62);
-          dummy.scale.set(oak.scale, oak.scale, oak.scale);
+          dummy.scale.set(ws, hs, ws);
           dummy.updateMatrix();
           oakBranchesRef.current!.setMatrixAt(i * 3 + bi, dummy.matrix);
         }
 
-        // 5 overlapping botanical leaf-card canopy clusters (zero spheres!)
         const palette = canopyShades[oak.paletteIdx];
-        puffOffsets.forEach(([ox, oy, oz, rScale], pi) => {
+        const offsets = puffVariants[oak.variant];
+        offsets.forEach(([ox, oy, oz, rScale], pi) => {
           const cos = Math.cos(oak.rotY);
           const sin = Math.sin(oak.rotY);
-          const wx = oak.x + (ox * cos - oz * sin) * oak.scale;
-          const wz = oak.z + (ox * sin + oz * cos) * oak.scale;
-          dummy.position.set(wx, oak.y + oy * oak.scale, wz);
-          dummy.rotation.set((pi % 2 === 0 ? 0.14 : -0.14), oak.rotY + pi * 0.72, 0);
-          dummy.scale.set(
-            oak.scale * rScale * 1.15,
-            oak.scale * rScale * 0.92,
-            oak.scale * rScale * 1.15
-          );
+          const wx = oak.x + (ox * cos - oz * sin) * ws;
+          const wz = oak.z + (ox * sin + oz * cos) * ws;
+          dummy.position.set(wx, oak.y + oy * hs, wz);
+          dummy.rotation.set(pi % 2 === 0 ? 0.14 : -0.14, oak.rotY + pi * 0.72, 0);
+          dummy.scale.set(ws * rScale, hs * rScale * 0.9, ws * rScale);
           dummy.updateMatrix();
           const idx = i * 5 + pi;
           oakCanopyRef.current!.setMatrixAt(idx, dummy.matrix);
@@ -349,29 +413,31 @@ function InstancedMeadowFlora({ reducedMotion, windSpeedKmh }: InstancedMeadowFl
       oakCanopyRef.current.computeBoundingSphere();
     }
 
-    // Tall Countryside Poplar / Slender Birch Trees with Layered Leaf-Cluster Fronds (zero capsules!)
+    // Slender Individual Countryside Poplar / Birch Trees with Distinct Crown Profiles
     if (pineTrunksRef.current && pineTiersRef.current) {
       pines.forEach((pine, i) => {
-        dummy.position.set(pine.x, pine.y + 1.25 * pine.scale, pine.z);
+        const hs = pine.heightScale;
+        const ws = pine.widthScale;
+        dummy.position.set(pine.x, pine.y + 1.35 * hs, pine.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(pine.scale);
+        dummy.scale.set(ws, hs, ws);
         dummy.updateMatrix();
         pineTrunksRef.current!.setMatrixAt(i, dummy.matrix);
 
         const yaw = (i * 1.37) % (Math.PI * 2);
         const parts = [
-          { dx: 0, y: 2.35, dz: 0, sx: 0.96, sy: 0.92, sz: 0.96, shade: 0.98 },
-          { dx: 0.18, y: 3.35, dz: -0.12, sx: 0.84, sy: 0.96, sz: 0.84, shade: 1.06 },
-          { dx: -0.14, y: 4.35, dz: 0.12, sx: 0.68, sy: 0.88, sz: 0.68, shade: 1.14 },
+          { dx: 0, y: 2.55, dz: 0, sx: 0.92, sy: 0.88, sz: 0.92, shade: 0.98 },
+          { dx: 0.14, y: 3.55, dz: -0.1, sx: 0.76, sy: 0.9, sz: 0.76, shade: 1.06 },
+          { dx: -0.1, y: 4.48, dz: 0.08, sx: 0.56, sy: 0.82, sz: 0.56, shade: 1.14 },
         ];
         parts.forEach((part, ti) => {
           dummy.position.set(
-            pine.x + part.dx * pine.scale,
-            pine.y + part.y * pine.scale,
-            pine.z + part.dz * pine.scale
+            pine.x + part.dx * ws,
+            pine.y + part.y * hs,
+            pine.z + part.dz * ws
           );
           dummy.rotation.set(0.08 * ti, yaw + ti * 0.85, 0);
-          dummy.scale.set(pine.scale * part.sx, pine.scale * part.sy, pine.scale * part.sz);
+          dummy.scale.set(ws * part.sx, hs * part.sy, ws * part.sz);
           dummy.updateMatrix();
           const idx = i * 3 + ti;
           pineTiersRef.current!.setMatrixAt(idx, dummy.matrix);
@@ -1061,7 +1127,7 @@ function WoodlandCanopyAndGarlands3D({
   lanternGlow: number;
 }) {
   const textures = useMemo(() => getWoodlandTextures(), []);
-  const heroLeafClusterGeo = useMemo(() => createBotanicalClusterGeometry(4.4, 3.6, true), []);
+  const heroLeafClusterGeo = useMemo(() => createBotanicalClusterGeometry(2.55, 2.2, true), []);
   const garlandsRef = useRef<THREE.Group>(null);
   const firefliesRef = useRef<THREE.InstancedMesh>(null);
 
@@ -1088,13 +1154,13 @@ function WoodlandCanopyAndGarlands3D({
 
       const leftBranchCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(lx, ly + 3.4, lz),
-        new THREE.Vector3(lx * 0.65, ly + 5.9, lz - 0.3),
-        new THREE.Vector3(lx * 0.12, ly + pair.h + 0.3, (lz + rz) * 0.5),
+        new THREE.Vector3(lx * 0.72, ly + 5.2, lz - 0.2),
+        new THREE.Vector3(lx * 0.48, ly + 6.4, lz + 0.1),
       ]);
       const rightBranchCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(rx, ry + 3.4, rz),
-        new THREE.Vector3(rx * 0.65, ry + 6.0, rz + 0.3),
-        new THREE.Vector3(rx * 0.1, ry + pair.h + 0.4, (lz + rz) * 0.5),
+        new THREE.Vector3(rx * 0.72, ry + 5.3, rz + 0.2),
+        new THREE.Vector3(rx * 0.48, ry + 6.5, rz - 0.1),
       ]);
 
       const ropeStart = new THREE.Vector3(lx * 0.72, ly + 5.65, lz);
@@ -1256,26 +1322,12 @@ function WoodlandCanopyAndGarlands3D({
             ))}
           </group>
 
-          {/* Sweeping Overhead Boughs Framing the Trail Sky */}
+          {/* Own Separate Boughs for Left & Right Hero Trees (clear open sky between them!) */}
           <mesh geometry={g.leftBranchGeo} castShadow>
             <meshStandardMaterial map={textures.barkMap} color="#613B21" roughness={0.92} />
           </mesh>
           <mesh geometry={g.rightBranchGeo} castShadow>
             <meshStandardMaterial map={textures.barkMap} color="#613B21" roughness={0.92} />
-          </mesh>
-          <mesh
-            geometry={heroLeafClusterGeo}
-            position={[(g.lx + g.rx) * 0.08, Math.max(g.ly, g.ry) + 8.1, (g.lz + g.rz) * 0.5]}
-            scale={[1.85, 1.0, 1.35]}
-            castShadow
-          >
-            <meshStandardMaterial
-              map={textures.oakLeafCardMap}
-              color="#86BF6D"
-              alphaTest={0.42}
-              side={THREE.DoubleSide}
-              roughness={0.84}
-            />
           </mesh>
         </group>
       ))}

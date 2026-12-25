@@ -7,12 +7,13 @@ import {
   createBlackEyeletTopTexture,
   createPrintedTrouserTexture,
 } from './characterTextures';
-import { FantasyCart3D } from './FantasyCart3D';
+import { VintageCar3D } from './VintageCar3D';
 
 export type Character3DState = 'idle' | 'walk' | 'wave' | 'celebrate' | 'read';
 
 interface DhyanaCharacter3DProps {
   targetT: number;
+  hasStartedJourney: boolean;
   isScrolling: boolean;
   scrollDirection: 1 | -1;
   actionState: Character3DState;
@@ -37,6 +38,7 @@ const HAIR_SHADE = '#2B1F1B';
  */
 export function DhyanaCharacter3D({
   targetT,
+  hasStartedJourney,
   isScrolling,
   scrollDirection,
   actionState,
@@ -66,12 +68,14 @@ export function DhyanaCharacter3D({
   const rightEyelidRef = useRef<THREE.Mesh>(null);
 
   const smoothTRef = useRef(targetT);
+  const rideBlendRef = useRef(hasStartedJourney || targetT >= 0.015 ? 1 : 0);
   const wheelSpinRef = useRef(0);
   const steerRef = useRef(0);
   const [wheelSpinSpeed, setWheelSpinSpeed] = useState(0);
   const [steerAngle, setSteerAngle] = useState(0);
 
   const targetQuat = useRef(new THREE.Quaternion());
+  const charQuat = useRef(new THREE.Quaternion());
   const lookMat = useRef(new THREE.Matrix4());
   const upVec = useRef(new THREE.Vector3(0, 1, 0));
 
@@ -98,10 +102,19 @@ export function DhyanaCharacter3D({
 
     onProgressSample?.(t);
 
-    // Sample cart trail point smoothly along the continuous wooden rail/cobble pathway
-    const carPos = getTrailPointWithBridge(t);
-    const aheadT = Math.min(1, t + 0.008);
-    const behindT = Math.max(0, t - 0.008);
+    const shouldSitInCar = hasStartedJourney || t >= 0.015;
+    rideBlendRef.current = reducedMotion
+      ? shouldSitInCar
+        ? 1
+        : 0
+      : THREE.MathUtils.damp(rideBlendRef.current, shouldSitInCar ? 1 : 0, 6.2, dt);
+    const rideBlend = rideBlendRef.current;
+
+    // Sample vintage car trail point smoothly along the continuous natural road
+    const carT = shouldSitInCar ? t : Math.max(0.015, t);
+    const carPos = getTrailPointWithBridge(carT);
+    const aheadT = Math.min(1, carT + 0.008);
+    const behindT = Math.max(0, carT - 0.008);
     const posAhead = getTrailPointWithBridge(aheadT);
     const posBehind = getTrailPointWithBridge(behindT);
 
@@ -113,12 +126,13 @@ export function DhyanaCharacter3D({
       slopeTan.normalize();
     }
 
-    // Rotate front of cart along return trip when returning toward starting entrance
+    // Rotate front of car along return trip when returning toward starting entrance
     const driveVec =
-      moving && scrollDirection < 0 ? slopeTan.clone().negate() : slopeTan.clone();
+      shouldSitInCar && moving && scrollDirection < 0
+        ? slopeTan.clone().negate()
+        : slopeTan.clone();
 
     if (carRootRef.current) {
-      // Elevate onto the visible top surface of the continuous track/bridge planks
       const onBridgeFrac = Math.min(1, Math.max(0, carPos.y / 0.18));
       const roadHeightOffset = THREE.MathUtils.lerp(0.088, 0.025, onBridgeFrac);
       carRootRef.current.position.set(carPos.x, carPos.y + roadHeightOffset, carPos.z);
@@ -133,37 +147,61 @@ export function DhyanaCharacter3D({
       }
     }
 
-    // Update front-wheel steering angle along winding woodland bends
+    // Smooth steering wheel/front-tire rotation into turns
     const tanNow = posAhead.clone().sub(carPos).setY(0);
     const tanPrev = carPos.clone().sub(posBehind).setY(0);
     if (tanNow.lengthSq() > 1e-6 && tanPrev.lengthSq() > 1e-6) {
       tanNow.normalize();
       tanPrev.normalize();
       const crossY = tanPrev.z * tanNow.x - tanPrev.x * tanNow.z;
-      const desiredSteer = THREE.MathUtils.clamp(crossY * 6.5 * (scrollDirection < 0 ? -1 : 1), -0.32, 0.32);
-      if (Math.abs(desiredSteer - steerRef.current) > 0.03) {
-        steerRef.current = desiredSteer;
-        setSteerAngle(desiredSteer);
+      const desiredSteer = THREE.MathUtils.clamp(
+        crossY * 6.5 * (scrollDirection < 0 ? -1 : 1),
+        -0.32,
+        0.32
+      );
+      const nextSteer = shouldSitInCar ? desiredSteer : 0;
+      if (Math.abs(nextSteer - steerRef.current) > 0.03) {
+        steerRef.current = nextSteer;
+        setSteerAngle(nextSteer);
       }
     }
 
-    // Update spoked wooden wheel rotation proportional to actual track travel
-    const nextWheelSpeed = moving ? Math.min(14, Math.max(3.2, speedAlongT * 105)) : 0;
+    // Update wheel spin strictly synchronized with car road motion
+    const nextWheelSpeed =
+      moving && shouldSitInCar ? Math.min(14, Math.max(3.2, speedAlongT * 110)) : 0;
     if (Math.abs(nextWheelSpeed - wheelSpinRef.current) > 0.35) {
       wheelSpinRef.current = nextWheelSpeed;
       setWheelSpinSpeed(nextWheelSpeed);
     }
 
-    // Seat Dhyana comfortably inside the open Fantasy Cart right from the beginning
+    // Animate Dhyana smoothly boarding from beside the parked roadster into the leather seat!
     if (charRootRef.current && carRootRef.current) {
-      charRootRef.current.scale.setScalar(0.96);
+      const charScale = THREE.MathUtils.lerp(1.1, 0.95, rideBlend);
+      charRootRef.current.scale.setScalar(charScale);
 
-      const driverSeatOffset = new THREE.Vector3(0, -0.22, -0.28);
+      const standPos = getTrailPointWithBridge(0.004);
+      standPos.x -= 1.82;
+      standPos.y += 0.085;
+
+      const driverSeatOffset = new THREE.Vector3(0, -0.35, -0.26);
       driverSeatOffset.applyQuaternion(carRootRef.current.quaternion);
       const seatedPos = carRootRef.current.position.clone().add(driverSeatOffset);
 
-      charRootRef.current.position.copy(seatedPos);
-      charRootRef.current.quaternion.copy(carRootRef.current.quaternion);
+      const finalCharPos = standPos.lerp(seatedPos, rideBlend);
+      charRootRef.current.position.copy(finalCharPos);
+
+      const standLookTarget = finalCharPos
+        .clone()
+        .add(new THREE.Vector3(-0.16, 0, 1).normalize());
+      lookMat.current.lookAt(standLookTarget, finalCharPos, upVec.current);
+      charQuat.current.setFromRotationMatrix(lookMat.current);
+      charQuat.current.slerp(carRootRef.current.quaternion, rideBlend);
+
+      if (reducedMotion) {
+        charRootRef.current.quaternion.copy(charQuat.current);
+      } else {
+        charRootRef.current.quaternion.slerp(charQuat.current, Math.min(1, dt * 8.5));
+      }
     }
 
     // Periodic natural eye blink
@@ -173,87 +211,136 @@ export function DhyanaCharacter3D({
     if (leftEyelidRef.current) leftEyelidRef.current.scale.y = lidScaleY;
     if (rightEyelidRef.current) rightEyelidRef.current.scale.y = lidScaleY;
 
-    // Gentle cart suspension bob & seated posture animations
-    const cartBounce = moving && !reducedMotion ? Math.sin(elapsed * 14) * 0.009 : Math.sin(elapsed * 2) * 0.006;
-    if (bodyRef.current) bodyRef.current.position.y = cartBounce;
-    if (leftLegRef.current) {
-      leftLegRef.current.rotation.x = -1.46;
-      leftLegRef.current.position.y = 1.04;
-    }
-    if (rightLegRef.current) {
-      rightLegRef.current.rotation.x = -1.46;
-      rightLegRef.current.position.y = 1.04;
-    }
-    if (leftKneeRef.current) {
-      leftKneeRef.current.rotation.x = 0.52;
-      leftKneeRef.current.scale.y = 0.64;
-    }
-    if (rightKneeRef.current) {
-      rightKneeRef.current.rotation.x = 0.52;
-      rightKneeRef.current.scale.y = 0.64;
-    }
-    if (upperTorsoRef.current) {
-      upperTorsoRef.current.rotation.y = THREE.MathUtils.lerp(upperTorsoRef.current.rotation.y, 0, dt * 6);
-    }
-    if (hairBackRef.current) {
-      hairBackRef.current.rotation.x = moving ? 0.16 + Math.sin(elapsed * 8.5) * 0.04 : 0.04;
-    }
-    if (backpackRef.current) {
-      backpackRef.current.position.set(0, 1.38, -0.15);
-      backpackRef.current.scale.setScalar(0.58);
-    }
+    // Seated driving posture vs friendly standing entrance welcome
+    if (rideBlend > 0.35) {
+      const roadVibration =
+        moving && !reducedMotion ? Math.sin(elapsed * 16) * 0.009 : Math.sin(elapsed * 2) * 0.006;
+      if (bodyRef.current) bodyRef.current.position.y = roadVibration;
+      if (leftLegRef.current) {
+        leftLegRef.current.rotation.x = -1.48;
+        leftLegRef.current.position.y = 1.04;
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.rotation.x = -1.48;
+        rightLegRef.current.position.y = 1.04;
+      }
+      if (leftKneeRef.current) {
+        leftKneeRef.current.rotation.x = 0.45;
+        leftKneeRef.current.scale.y = 0.62;
+      }
+      if (rightKneeRef.current) {
+        rightKneeRef.current.rotation.x = 0.45;
+        rightKneeRef.current.scale.y = 0.62;
+      }
+      if (upperTorsoRef.current) {
+        upperTorsoRef.current.rotation.y = THREE.MathUtils.lerp(upperTorsoRef.current.rotation.y, 0, dt * 6);
+      }
+      if (hairBackRef.current) {
+        hairBackRef.current.rotation.x = moving ? 0.16 + Math.sin(elapsed * 8.5) * 0.04 : 0.04;
+      }
+      if (backpackRef.current) {
+        backpackRef.current.position.set(0, 1.38, -0.15);
+        backpackRef.current.scale.setScalar(0.58);
+      }
 
-    if (!moving && (actionState === 'wave' || actionState === 'celebrate') && !reducedMotion) {
-      // Friendly wave or cheerful welcome from inside the cart when stopped at entrance or cottages!
-      if (rightArmRef.current) {
-        rightArmRef.current.rotation.z = -2.15 + Math.sin(elapsed * 6.2) * 0.22;
-        rightArmRef.current.rotation.x = 0.2;
+      if (!moving && (actionState === 'wave' || actionState === 'celebrate') && !reducedMotion) {
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.z = -2.12 + Math.sin(elapsed * 6.0) * 0.2;
+          rightArmRef.current.rotation.x = 0.2;
+        }
+        if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.3;
+        if (leftArmRef.current) {
+          leftArmRef.current.rotation.x = -0.9;
+          leftArmRef.current.rotation.z = -0.2;
+        }
+        if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.32;
+      } else {
+        if (leftArmRef.current) {
+          leftArmRef.current.rotation.x = -0.94;
+          leftArmRef.current.rotation.z = -0.22;
+        }
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.94;
+          rightArmRef.current.rotation.z = 0.22;
+        }
+        if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.35;
+        if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.35;
       }
-      if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.3;
-      if (leftArmRef.current) {
-        leftArmRef.current.rotation.x = -0.88;
-        leftArmRef.current.rotation.z = -0.18;
-      }
-      if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.32;
-    } else {
-      // Hold brass compass tiller naturally while gliding through the forest
-      if (leftArmRef.current) {
-        leftArmRef.current.rotation.x = -0.9;
-        leftArmRef.current.rotation.z = -0.2;
-      }
-      if (rightArmRef.current) {
-        rightArmRef.current.rotation.x = -0.9;
-        rightArmRef.current.rotation.z = 0.2;
-      }
-      if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.32;
-      if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.32;
-    }
 
-    if (headRef.current && !reducedMotion) {
-      headRef.current.rotation.x = 0.02;
-      headRef.current.rotation.y = moving
-        ? Math.sin(elapsed * 1.4) * 0.06
-        : Math.sin(elapsed * 0.9) * 0.14;
-      headRef.current.rotation.z = 0;
+      if (headRef.current && !reducedMotion) {
+        headRef.current.rotation.x = 0.02;
+        headRef.current.rotation.y = moving
+          ? Math.sin(elapsed * 1.4) * 0.06
+          : Math.sin(elapsed * 0.9) * 0.14;
+        headRef.current.rotation.z = 0;
+      }
+    } else if (!reducedMotion) {
+      const breath = Math.sin(elapsed * 2.1) * 0.015;
+      if (bodyRef.current) bodyRef.current.position.y = breath;
+      if (leftLegRef.current) {
+        leftLegRef.current.rotation.x = THREE.MathUtils.lerp(leftLegRef.current.rotation.x, 0, dt * 8);
+        leftLegRef.current.position.y = 1.08;
+      }
+      if (rightLegRef.current) {
+        rightLegRef.current.rotation.x = THREE.MathUtils.lerp(rightLegRef.current.rotation.x, 0, dt * 8);
+        rightLegRef.current.position.y = 1.08;
+      }
+      if (leftKneeRef.current) {
+        leftKneeRef.current.rotation.x = THREE.MathUtils.lerp(leftKneeRef.current.rotation.x, 0, dt * 8);
+        leftKneeRef.current.scale.y = THREE.MathUtils.lerp(leftKneeRef.current.scale.y, 1, dt * 8);
+      }
+      if (rightKneeRef.current) {
+        rightKneeRef.current.rotation.x = THREE.MathUtils.lerp(rightKneeRef.current.rotation.x, 0, dt * 8);
+        rightKneeRef.current.scale.y = THREE.MathUtils.lerp(rightKneeRef.current.scale.y, 1, dt * 8);
+      }
+      if (upperTorsoRef.current) upperTorsoRef.current.rotation.y = 0;
+      if (hairBackRef.current) {
+        hairBackRef.current.rotation.x = 0.03 + Math.sin(elapsed * 1.6) * 0.02;
+      }
+      if (backpackRef.current) {
+        backpackRef.current.position.set(0, 1.4, -0.17);
+        backpackRef.current.scale.setScalar(0.84);
+      }
+
+      if (rightArmRef.current) {
+        rightArmRef.current.rotation.z = -2.25 + Math.sin(elapsed * 6.5) * 0.25;
+        rightArmRef.current.rotation.x = 0.25;
+      }
+      if (rightForearmRef.current) rightForearmRef.current.rotation.x = -0.35;
+      if (leftArmRef.current) {
+        leftArmRef.current.rotation.z = 0.1;
+        leftArmRef.current.rotation.x = 0;
+      }
+      if (leftForearmRef.current) leftForearmRef.current.rotation.x = -0.15;
+      if (headRef.current) {
+        headRef.current.rotation.y = Math.sin(elapsed * 1.2) * 0.1;
+        headRef.current.rotation.z = 0.03;
+      }
     }
   });
 
-  const isAtEntrance = targetT < 0.025;
+  const isAtEntrance = !hasStartedJourney && targetT < 0.015;
 
   return (
     <group>
-      {/* Handcrafted 3D Wooden Fantasy Trolley Cart */}
+      {/* Charming Vintage Countryside Open Roadster */}
       <group ref={carRootRef}>
-        <FantasyCart3D
+        <VintageCar3D
           wheelSpinSpeed={wheelSpinSpeed}
           steerAngle={steerAngle}
-          lanternOn={headlightsOn}
+          headlightsOn={headlightsOn}
           onClick={isAtEntrance ? onStartRide : undefined}
         />
       </group>
 
-      {/* Personalized Realistic Stylized 3D Dhyana Character seated in Fantasy Cart */}
-      <group ref={charRootRef} scale={0.96}>
+      {/* Personalized Realistic Stylized 3D Dhyana Character */}
+      <group ref={charRootRef} scale={1.1}>
+        {isAtEntrance && (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+            <circleGeometry args={[0.48, 20]} />
+            <meshBasicMaterial color="#1D4B26" transparent opacity={0.34} />
+          </mesh>
+        )}
 
         <group ref={bodyRef}>
           {/* Waistband connecting wide-leg trousers */}

@@ -5,6 +5,7 @@ import { Cloud } from '@react-three/drei';
 import {
   BRIDGE_HALF_SPAN,
   BRIDGE_INFO,
+  DESTINATIONS_3D,
   RIVER_CURVE,
   TRAIL_CURVE,
   distanceToRiver,
@@ -206,26 +207,34 @@ export function VillageTerrain({
     };
   }, []);
 
-  const { roadGeo, borderGeo, cobblestones, leftRailGeo, rightRailGeo, sleepers } = useMemo(() => {
+  const { roadGeo, borderGeo, cobblestones, roadCurbStones, countrysideFences } = useMemo(() => {
     const samples = 240;
-    const halfWidth = 2.15;
-    const borderHalfWidth = 2.55;
-    const railHalfGauge = 0.895;
+    const halfWidth = 2.28;
+    const borderHalfWidth = 2.75;
 
     const roadPositions: number[] = [];
     const roadIndices: number[] = [];
     const borderPositions: number[] = [];
     const borderIndices: number[] = [];
-    const leftRailPts: THREE.Vector3[] = [];
-    const rightRailPts: THREE.Vector3[] = [];
-    const sleeperItems: { pos: [number, number, number]; rotY: number; pitch: number }[] = [];
     const stones: {
       pos: [number, number, number];
       rotY: number;
       scale: [number, number, number];
       color: string;
     }[] = [];
-    const stoneColors = ['#E8D6B9', '#D6C09E', '#F2E5CA', '#C7B08A'];
+    const curbs: {
+      pos: [number, number, number];
+      rotY: number;
+      scale: [number, number, number];
+      color: string;
+    }[] = [];
+    const fences: {
+      pos: [number, number, number];
+      rotY: number;
+    }[] = [];
+    const stoneColors = ['#D9CBB2', '#C4B59A', '#E2D6BE', '#B6A68D'];
+    const curbColors = ['#A2988A', '#8E8477', '#B3A898', '#7F766B'];
+    const destPoints = Object.values(DESTINATIONS_3D).map((d) => d.porchPos);
 
     for (let i = 0; i <= samples; i++) {
       const t = i / samples;
@@ -236,9 +245,6 @@ export function VillageTerrain({
       const distToBridge = Math.hypot(pt.x - BRIDGE_INFO.pos.x, pt.z - BRIDGE_INFO.pos.z);
       const onBridgeApproach = distToBridge < BRIDGE_HALF_SPAN - 0.15;
       const liftY = onBridgeApproach ? getBridgeArchY(distToBridge) * 0.1 : 0;
-      const trackY = onBridgeApproach
-        ? getBridgeArchY(distToBridge) + 0.045
-        : 0.088;
 
       const l = pt.clone().addScaledVector(perp, -halfWidth);
       const r = pt.clone().addScaledVector(perp, halfWidth);
@@ -248,23 +254,6 @@ export function VillageTerrain({
       const br = pt.clone().addScaledVector(perp, borderHalfWidth);
       borderPositions.push(bl.x, 0.04 + liftY, bl.z, br.x, 0.04 + liftY, br.z);
 
-      leftRailPts.push(pt.clone().addScaledVector(perp, -railHalfGauge).setY(trackY));
-      rightRailPts.push(pt.clone().addScaledVector(perp, railHalfGauge).setY(trackY));
-
-      if (i % 3 === 0) {
-        const pitch = onBridgeApproach
-          ? Math.atan2(
-              getBridgeArchY(distToBridge + 0.12) - getBridgeArchY(distToBridge - 0.12),
-              0.24
-            ) * (pt.z > BRIDGE_INFO.pos.z ? 1 : -1)
-          : 0;
-        sleeperItems.push({
-          pos: [pt.x, trackY - 0.015, pt.z],
-          rotY: Math.atan2(tan.x, tan.z),
-          pitch,
-        });
-      }
-
       if (i < samples) {
         const base = i * 2;
         roadIndices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
@@ -272,14 +261,46 @@ export function VillageTerrain({
       }
 
       if (i % 3 === 0 && distToBridge > BRIDGE_HALF_SPAN + 0.1) {
-        const lateral = ((i * 7) % 5 - 2) * 0.55;
+        const lateral = ((i * 7) % 5 - 2) * 0.48;
         const sPos = pt.clone().addScaledVector(perp, lateral);
         stones.push({
-          pos: [sPos.x, 0.085, sPos.z],
+          pos: [sPos.x, 0.072, sPos.z],
           rotY: (i * 0.7) % Math.PI,
-          scale: [0.58 + (i % 3) * 0.14, 0.07, 0.44 + ((i + 1) % 2) * 0.14],
+          scale: [0.54 + (i % 3) * 0.12, 0.04, 0.42 + ((i + 1) % 2) * 0.12],
           color: stoneColors[i % stoneColors.length],
         });
+      }
+
+      // Natural stone edge curbs along both verges outside bridge
+      if (i % 2 === 0 && distToBridge > BRIDGE_HALF_SPAN + 0.4) {
+        const side = i % 4 === 0 ? 1 : -1;
+        const cp = pt.clone().addScaledVector(perp, side * (halfWidth + 0.25));
+        curbs.push({
+          pos: [cp.x, 0.09, cp.z],
+          rotY: Math.atan2(tan.x, tan.z) + (i % 3) * 0.25,
+          scale: [0.36 + (i % 2) * 0.12, 0.14, 0.48 + (i % 3) * 0.1],
+          color: curbColors[i % curbColors.length],
+        });
+      }
+
+      // Split-rail countryside wooden fence sections along scenic open bends
+      if (
+        i % 14 === 5 &&
+        distToBridge > BRIDGE_HALF_SPAN + 3.2 &&
+        t > 0.06 &&
+        t < 0.96
+      ) {
+        const side = (Math.floor(i / 14) % 2 === 0) ? 1 : -1;
+        const fp = pt.clone().addScaledVector(perp, side * 3.6);
+        const nearDest = destPoints.some(
+          ([px, , pz]) => Math.hypot(fp.x - px, fp.z - pz) < 6.0
+        );
+        if (!nearDest && distanceToRiver(fp.x, fp.z) > 4.8 && distanceToTrail(fp.x, fp.z) > 3.1) {
+          fences.push({
+            pos: [fp.x, getTerrainHeight(fp.x, fp.z), fp.z],
+            rotY: Math.atan2(tan.x, tan.z),
+          });
+        }
       }
     }
 
@@ -293,16 +314,12 @@ export function VillageTerrain({
     bGeo.setIndex(borderIndices);
     bGeo.computeVertexNormals();
 
-    const lRailCurve = new THREE.CatmullRomCurve3(leftRailPts);
-    const rRailCurve = new THREE.CatmullRomCurve3(rightRailPts);
-
     return {
       roadGeo: rGeo,
       borderGeo: bGeo,
       cobblestones: stones,
-      leftRailGeo: new THREE.TubeGeometry(lRailCurve, 220, 0.036, 6, false),
-      rightRailGeo: new THREE.TubeGeometry(rRailCurve, 220, 0.036, 6, false),
-      sleepers: sleeperItems,
+      roadCurbStones: curbs,
+      countrysideFences: fences,
     };
   }, []);
 
@@ -417,23 +434,36 @@ export function VillageTerrain({
         />
       </mesh>
 
-      {/* Continuous Enchanted Trolley Track Rails & Wooden Sleepers */}
-      <mesh geometry={leftRailGeo} receiveShadow>
-        <meshStandardMaterial color="#584C42" metalness={0.62} roughness={0.38} />
-      </mesh>
-      <mesh geometry={rightRailGeo} receiveShadow>
-        <meshStandardMaterial color="#584C42" metalness={0.62} roughness={0.38} />
-      </mesh>
-      {sleepers.map((sl, si) => (
+      {/* Natural Road Verge Curb Stones & Countryside Wooden Split-Rail Fences */}
+      {roadCurbStones.map((stone, idx) => (
         <mesh
-          key={`sleeper-${si}`}
-          position={sl.pos}
-          rotation={[sl.pitch, sl.rotY, 0]}
+          key={`curb-${idx}`}
+          position={stone.pos}
+          rotation={[0, stone.rotY, 0]}
+          scale={stone.scale}
           receiveShadow
         >
-          <boxGeometry args={[2.12, 0.035, 0.24]} />
-          <meshStandardMaterial map={textures.woodPlankMap} color="#744626" roughness={0.88} />
+          <dodecahedronGeometry args={[0.72, 1]} />
+          <meshStandardMaterial color={stone.color} roughness={0.9} />
         </mesh>
+      ))}
+      {countrysideFences.map((fence, fi) => (
+        <group key={`fence-${fi}`} position={fence.pos} rotation={[0, fence.rotY, 0]}>
+          {[-1.15, 0, 1.15].map((fz, pi) => (
+            <mesh key={pi} position={[0, 0.42, fz]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.075, 0.09, 0.88, 7]} />
+              <meshStandardMaterial map={textures.woodPlankMap} color="#6D4325" roughness={0.9} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.66, 0]} castShadow>
+            <boxGeometry args={[0.08, 0.09, 2.55]} />
+            <meshStandardMaterial map={textures.woodPlankMap} color="#8D5832" roughness={0.86} />
+          </mesh>
+          <mesh position={[0, 0.36, 0]} castShadow>
+            <boxGeometry args={[0.08, 0.09, 2.55]} />
+            <meshStandardMaterial map={textures.woodPlankMap} color="#8D5832" roughness={0.86} />
+          </mesh>
+        </group>
       ))}
 
       {/* Rainwater puddles along pathway during rain/thunderstorm */}

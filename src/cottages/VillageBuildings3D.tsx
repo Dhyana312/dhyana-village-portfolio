@@ -32,24 +32,25 @@ interface BuildingShellProps {
 }
 
 function PottedCypress({ position }: { position: [number, number, number] }) {
+  const textures = useMemo(() => getWoodlandTextures(), []);
   return (
     <group position={position}>
       <mesh position={[0, 0.16, 0]} castShadow>
         <cylinderGeometry args={[0.24, 0.19, 0.32, 10]} />
         <meshStandardMaterial color="#8A857C" roughness={0.85} />
       </mesh>
-      <mesh position={[0, 0.45, 0]} castShadow>
-        <sphereGeometry args={[0.3, 10, 8]} />
-        <meshStandardMaterial color="#2D7E38" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.72, 0]} castShadow>
-        <sphereGeometry args={[0.23, 10, 8]} />
-        <meshStandardMaterial color="#3FA149" roughness={0.82} />
-      </mesh>
-      <mesh position={[0, 0.94, 0]} castShadow>
-        <sphereGeometry args={[0.14, 8, 8]} />
-        <meshStandardMaterial color="#58BD57" roughness={0.8} />
-      </mesh>
+      {[0, Math.PI / 3, (2 * Math.PI) / 3].map((ang, i) => (
+        <mesh key={i} position={[0, 0.62, 0]} rotation={[0, ang, 0]}>
+          <planeGeometry args={[0.78, 0.72]} />
+          <meshStandardMaterial
+            map={textures.shrubCardMap}
+            color="#AEE098"
+            alphaTest={0.4}
+            side={THREE.DoubleSide}
+            roughness={0.85}
+          />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -202,16 +203,22 @@ function BuildingShell({
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Interactive Entrance Porch Highlight Ring */}
+      {/* Selected / Nearby Cottage Subtle Golden Ground Highlight */}
       {(isNearby || isActive || hovered) && (
-        <mesh position={[0, 0.08, 3.6]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.35, 1.75, 24]} />
-          <meshBasicMaterial
-            color={isActive ? '#E96B9A' : '#F4C542'}
-            transparent
-            opacity={0.9}
-          />
-        </mesh>
+        <group position={[0, 0.08, 3.6]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[1.38, 1.82, 28]} />
+            <meshBasicMaterial
+              color={isActive ? '#F4A261' : '#F4C542'}
+              transparent
+              opacity={0.92}
+            />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+            <circleGeometry args={[1.38, 24]} />
+            <meshBasicMaterial color="#FFE79E" transparent opacity={0.18} />
+          </mesh>
+        </group>
       )}
 
       {/* Terraced Stone-Boulder Plinth & Grassy Top Base (matching Photo 1) */}

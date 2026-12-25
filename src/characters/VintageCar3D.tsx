@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { getWoodlandTextures } from '../scenes/woodlandTextures';
 
 interface VintageCar3DProps {
   wheelSpinSpeed: number;
@@ -9,11 +10,13 @@ interface VintageCar3DProps {
   onClick?: () => void;
 }
 
-const CAR_RED = '#E61E14';
-const CAR_RED_DARK = '#B8130B';
+const CAR_BURGUNDY = '#9E241E';
+const CAR_BURGUNDY_DARK = '#761814';
+const BRASS = '#DFB15B';
 const CHROME = '#E4E7EC';
-const TIRE_BLACK = '#1A1A1D';
-const SEAT_DARK = '#241B18';
+const TIRE_BLACK = '#1E1F22';
+const LEATHER_CREAM = '#EAD8B8';
+const LEATHER_TRIM = '#7A4826';
 
 function SpokedWheel({
   position,
@@ -70,6 +73,7 @@ export function VintageCar3D({
   headlightsOn = false,
   onClick,
 }: VintageCar3DProps) {
+  const textures = useMemo(() => getWoodlandTextures(), []);
   const flWheelRef = useRef<THREE.Group>(null);
   const frWheelRef = useRef<THREE.Group>(null);
   const rlWheelRef = useRef<THREE.Group>(null);
@@ -110,59 +114,80 @@ export function VintageCar3D({
         <meshBasicMaterial color="#183A20" transparent opacity={0.34} />
       </mesh>
 
-      {/* Main Chassis Frame */}
+      {/* Main Chassis Frame & Mahogany Side Running Boards */}
       <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.38, 0.36, 2.95]} />
-        <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+        <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.28} metalness={0.18} />
       </mesh>
+      {[-0.78, 0.78].map((rx, ri) => (
+        <mesh key={`step-${ri}`} position={[rx, 0.25, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.18, 0.06, 1.38]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#7A4826" roughness={0.8} />
+        </mesh>
+      ))}
 
       {/* Lower Rocker Trim & Underbody */}
       <mesh position={[0, 0.28, 0]} castShadow>
         <boxGeometry args={[1.3, 0.16, 2.75]} />
-        <meshStandardMaterial color={CAR_RED_DARK} roughness={0.45} />
+        <meshStandardMaterial color={CAR_BURGUNDY_DARK} roughness={0.45} />
       </mesh>
 
       {/* Curved Sloped Front Hood (+Z is front) */}
       <mesh position={[0, 0.65, 0.92]} rotation={[0.14, 0, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.18, 0.34, 1.05]} />
-        <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.2} />
+        <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.26} metalness={0.2} />
       </mesh>
       <mesh position={[0, 0.56, 1.42]} rotation={[0.45, 0, 0]} castShadow>
         <boxGeometry args={[1.12, 0.3, 0.35]} />
-        <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.2} />
+        <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.28} metalness={0.2} />
       </mesh>
 
-      {/* Rounded Rear Trunk Deck (-Z is rear) */}
+      {/* Rounded Rear Trunk Deck + Vintage Leather Suitcase (-Z is rear) */}
       <mesh position={[0, 0.64, -1.04]} rotation={[-0.12, 0, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.24, 0.34, 0.85]} />
-        <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.2} />
+        <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.26} metalness={0.2} />
       </mesh>
+      <mesh position={[0, 0.88, -1.16]} rotation={[-0.12, 0, 0]} castShadow>
+        <boxGeometry args={[0.74, 0.24, 0.42]} />
+        <meshStandardMaterial color="#7C4725" roughness={0.72} />
+      </mesh>
+      {[-0.22, 0.22].map((sx, si) => (
+        <mesh key={`strap-${si}`} position={[sx, 0.89, -1.16]} rotation={[-0.12, 0, 0]}>
+          <boxGeometry args={[0.05, 0.26, 0.44]} />
+          <meshStandardMaterial color={BRASS} metalness={0.6} roughness={0.35} />
+        </mesh>
+      ))}
       <mesh position={[0, 0.5, -1.42]} rotation={[-0.35, 0, 0]} castShadow>
         <boxGeometry args={[1.18, 0.32, 0.34]} />
-        <meshStandardMaterial color={CAR_RED_DARK} roughness={0.35} />
+        <meshStandardMaterial color={CAR_BURGUNDY_DARK} roughness={0.35} />
       </mesh>
 
-      {/* Side Doors, Open-Top Rim Rails & Side-View Mirrors (for crisp rear & front silhouette) */}
+      {/* Side Doors with Mahogany Trim & Side-View Mirrors */}
       {[-0.64, 0.64].map((sx, idx) => (
         <group key={idx} position={[sx, 0.64, -0.04]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.14, 0.32, 1.25]} />
-            <meshStandardMaterial color={CAR_RED} roughness={0.26} metalness={0.18} />
+            <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.26} metalness={0.18} />
           </mesh>
-          {/* Chrome beltline molding */}
+          {/* Mahogany wooden top door cap */}
+          <mesh position={[0, 0.16, 0]}>
+            <boxGeometry args={[0.15, 0.055, 1.24]} />
+            <meshStandardMaterial map={textures.woodPlankMap} color="#7A4826" roughness={0.72} />
+          </mesh>
+          {/* Brass beltline molding */}
           <mesh position={[sx > 0 ? 0.08 : -0.08, 0.05, 0]}>
             <boxGeometry args={[0.03, 0.045, 1.18]} />
-            <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+            <meshStandardMaterial color={BRASS} metalness={0.82} roughness={0.22} />
           </mesh>
           {/* Sculpted Side Mirror */}
           <group position={[sx > 0 ? 0.14 : -0.14, 0.28, 0.42]}>
             <mesh position={[sx > 0 ? -0.04 : 0.04, -0.04, 0]} rotation={[0, 0, sx > 0 ? -0.5 : 0.5]}>
               <cylinderGeometry args={[0.018, 0.022, 0.1, 8]} />
-              <meshStandardMaterial color={CHROME} metalness={0.85} roughness={0.2} />
+              <meshStandardMaterial color={BRASS} metalness={0.85} roughness={0.2} />
             </mesh>
             <mesh scale={[1.1, 0.72, 0.65]} castShadow>
               <sphereGeometry args={[0.095, 12, 10]} />
-              <meshStandardMaterial color={CAR_RED} roughness={0.24} metalness={0.2} />
+              <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.24} metalness={0.2} />
             </mesh>
             <mesh position={[0, 0, -0.052]} scale={[0.92, 0.62, 0.15]}>
               <sphereGeometry args={[0.088, 10, 8]} />
@@ -181,28 +206,28 @@ export function VintageCar3D({
       ].map(([fx, fy, fz], i) => (
         <mesh key={i} position={[fx, fy, fz]} rotation={[0, 0, Math.PI / 2]} castShadow>
           <cylinderGeometry args={[0.42, 0.42, 0.24, 16, 1, false, -Math.PI * 0.5, Math.PI]} />
-          <meshStandardMaterial color={CAR_RED} roughness={0.28} metalness={0.18} />
+          <meshStandardMaterial color={CAR_BURGUNDY} roughness={0.28} metalness={0.18} />
         </mesh>
       ))}
 
-      {/* Interior Cockpit Floor & Deep Roadster Seat */}
+      {/* Interior Cockpit Floor & Tufted Cream Leather Countryside Seat */}
       <mesh position={[0, 0.3, -0.04]}>
         <boxGeometry args={[1.16, 0.12, 1.3]} />
-        <meshStandardMaterial color="#181312" roughness={0.92} />
+        <meshStandardMaterial map={textures.woodPlankMap} color="#4A2D18" roughness={0.9} />
       </mesh>
       {/* Bench Seat Cushion */}
       <mesh position={[0, 0.45, -0.25]} castShadow>
         <boxGeometry args={[1.08, 0.16, 0.56]} />
-        <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
+        <meshStandardMaterial color={LEATHER_CREAM} roughness={0.68} />
       </mesh>
-      {/* High-Back Roadster Seat Back & Headrest (roomy cockpit for seated driver) */}
+      {/* High-Back Roadster Seat Back & Saddle Trim */}
       <mesh position={[0, 0.77, -0.58]} rotation={[-0.18, 0, 0]} castShadow>
         <boxGeometry args={[1.08, 0.54, 0.15]} />
-        <meshStandardMaterial color={SEAT_DARK} roughness={0.78} />
+        <meshStandardMaterial color={LEATHER_CREAM} roughness={0.68} />
       </mesh>
       <mesh position={[0, 1.07, -0.66]} rotation={[-0.12, 0, 0]} castShadow>
         <capsuleGeometry args={[0.12, 0.18, 6, 10]} />
-        <meshStandardMaterial color={SEAT_DARK} roughness={0.75} />
+        <meshStandardMaterial color={LEATHER_TRIM} roughness={0.68} />
       </mesh>
 
       {/* Dashboard + Steering Column & Classic Wheel */}

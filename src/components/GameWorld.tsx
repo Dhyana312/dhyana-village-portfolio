@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { BRIDGE_INFO, DESTINATIONS_3D } from '../data/world3d';
@@ -134,13 +135,18 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
   const { scrollYProgress } = useScroll();
   const prevTRef = useRef(0);
+  const journeyTRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
-  const autoOpenTimerRef = useRef<number | null>(null);
-  const dismissedStopRef = useRef<LocationId | null>(null);
   const lastStepSoundRef = useRef(0);
-  const pendingTargetRef = useRef<{ loc: VillageLocation; targetY: number } | null>(null);
-  const pendingTimeoutRef = useRef<number | null>(null);
+  const guidedStopIdxRef = useRef(0);
+  const boardingUntilRef = useRef(0);
+  const dwellUntilRef = useRef<number | null>(null);
+  const openOnArrivalRef = useRef<LocationId | null>(null);
+  const programmaticScrollLockRef = useRef(0);
 
+  const [hasStartedJourney, setHasStartedJourney] = useState(Boolean(initialLocationId));
+  const [isAutoGuided, setIsAutoGuided] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [scrollT, setScrollT] = useState(0);
   const [isScrolling, setIsScrolling] = useState(false);
   const [scrollDir, setScrollDir] = useState<1 | -1>(1);
@@ -198,149 +204,293 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   useEffect(() => {
     return () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-      if (autoOpenTimerRef.current) window.clearTimeout(autoOpenTimerRef.current);
-      if (pendingTimeoutRef.current) window.clearTimeout(pendingTimeoutRef.current);
       soundEngine.teardown();
     };
   }, []);
 
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    const prev = prevTRef.current;
-    const delta = latest - prev;
-    prevTRef.current = latest;
-    setScrollT(latest);
-
-    if (Math.abs(delta) > 0.0002) {
-      setIsScrolling(true);
-      setScrollDir(delta >= 0 ? 1 : -1);
-
-      const now = Date.now();
-      if (now - lastStepSoundRef.current > 230) {
-        soundEngine.playStep();
-        lastStepSoundRef.current = now;
-      }
-    }
-
+  const syncStopsAtT = useCallback((tValue: number) => {
     let closest: VillageLocation | null = null;
     let closestDist = Infinity;
     for (const loc of villageLocations) {
       const stopT = DESTINATIONS_3D[loc.id].scrollT;
-      const dist = Math.abs(latest - stopT);
+      const dist = Math.abs(tValue - stopT);
       if (dist < closestDist) {
         closestDist = dist;
         closest = loc;
       }
     }
 
-    const onBridgeNow = Math.abs(latest - BRIDGE_INFO.t) < 0.045;
+    const onBridgeNow = Math.abs(tValue - BRIDGE_INFO.t) < 0.045;
     setIsOnBridge(onBridgeNow);
 
-    if (latest < 0.05 || onBridgeNow) {
+    if (tValue < 0.04 || onBridgeNow) {
       setCurrentLocationId(null);
       setNearbyId(null);
-      dismissedStopRef.current = null;
     } else if (closest) {
       setCurrentLocationId(closest.id);
-      const isNear = closestDist < 0.05;
-      setNearbyId(isNear ? closest.id : null);
-      if (!isNear) {
-        dismissedStopRef.current = null;
+      setNearbyId(closestDist < 0.045 ? closest.id : null);
+    }
+
+    return { closest, closestDist, onBridgeNow };
+  }, []);
+
+  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    if (performance.now() < programmaticScrollLockRef.current) {
+      prevTRef.current = latest;
+      return;
+    }
+
+    const prev = prevTRef.current;
+    const delta = latest - prev;
+    prevTRef.current = latest;
+    journeyTRef.current = latest;
+    setScrollT(latest);
+
+    if (Math.abs(delta) > 0.00025) {
+      setHasStartedJourney(true);
+      setIsPaused(true);
+      openOnArrivalRef.current = null;
+      dwellUntilRef.current = null;
+      setIsScrolling(true);
+      setScrollDir(delta >= 0 ? 1 : -1);
+
+      const now = Date.now();
+      if (now - lastStepSoundRef.current > 240) {
+        soundEngine.playStep();
+        lastStepSoundRef.current = now;
       }
     }
 
-    if (pendingTargetRef.current) {
-      const { loc, targetY } = pendingTargetRef.current;
-      if (Math.abs(window.scrollY - targetY) <= 20) {
-        pendingTargetRef.current = null;
-        if (pendingTimeoutRef.current) {
-          window.clearTimeout(pendingTimeoutRef.current);
-          pendingTimeoutRef.current = null;
-        }
-        openLocationDialogue(loc);
-      }
-    }
+    const { closest, closestDist, onBridgeNow } = syncStopsAtT(latest);
 
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-    if (autoOpenTimerRef.current) window.clearTimeout(autoOpenTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
       setIsScrolling(false);
-      if (latest < 0.03) {
+      if (latest < 0.03 || (closest && closestDist < 0.045 && !onBridgeNow)) {
         setActionState('wave');
-      } else if (closest && closestDist < 0.05 && !onBridgeNow) {
-        setActionState('wave');
-        if (
-          closestDist < 0.036 &&
-          dismissedStopRef.current !== closest.id &&
-          !pendingTargetRef.current
-        ) {
-          autoOpenTimerRef.current = window.setTimeout(() => {
-            openLocationDialogue(closest);
-          }, 420);
-        }
       } else {
         setActionState('idle');
       }
     }, 190);
   });
 
+  useEffect(() => {
+    if (
+      !webGLSupported ||
+      !sceneReady ||
+      !hasStartedJourney ||
+      !isAutoGuided ||
+      isPaused ||
+      activeDialogueLoc
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTs) / 1000, 0.06);
+      lastTs = now;
+
+      if (now < boardingUntilRef.current) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      const stopIdx = Math.max(0, Math.min(villageLocations.length - 1, guidedStopIdxRef.current));
+      const targetLoc = villageLocations[stopIdx];
+      const targetStopT = DESTINATIONS_3D[targetLoc.id].scrollT;
+      const currentT = journeyTRef.current;
+      const diff = targetStopT - currentT;
+
+      if (Math.abs(diff) > 0.0018) {
+        dwellUntilRef.current = null;
+        const approachFactor = Math.max(0.28, Math.min(1, Math.abs(diff) / 0.045));
+        const speedPerSec = (prefersReducedMotion ? 0.14 : 0.034) * approachFactor;
+        const step = Math.min(Math.abs(diff), speedPerSec * dt) * Math.sign(diff);
+        const nextT = Math.max(0, Math.min(1, currentT + step));
+
+        journeyTRef.current = nextT;
+        prevTRef.current = nextT;
+        setScrollDir(diff >= 0 ? 1 : -1);
+        setIsScrolling(true);
+        setActionState('idle');
+        setScrollT(nextT);
+        syncStopsAtT(nextT);
+
+        const maxScroll = Math.max(
+          1,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        programmaticScrollLockRef.current = now + 140;
+        window.scrollTo({ top: nextT * maxScroll, behavior: 'auto' });
+
+        if (Date.now() - lastStepSoundRef.current > 290) {
+          soundEngine.playStep();
+          lastStepSoundRef.current = Date.now();
+        }
+      } else {
+        if (Math.abs(currentT - targetStopT) > 0.0001) {
+          journeyTRef.current = targetStopT;
+          prevTRef.current = targetStopT;
+          setScrollT(targetStopT);
+          const maxScroll = Math.max(
+            1,
+            document.documentElement.scrollHeight - window.innerHeight
+          );
+          programmaticScrollLockRef.current = now + 140;
+          window.scrollTo({ top: targetStopT * maxScroll, behavior: 'auto' });
+        }
+
+        setIsScrolling(false);
+        setActionState('wave');
+        setCurrentLocationId(targetLoc.id);
+        setNearbyId(targetLoc.id);
+
+        if (openOnArrivalRef.current === targetLoc.id) {
+          openOnArrivalRef.current = null;
+          setIsPaused(true);
+          openLocationDialogue(targetLoc);
+          return;
+        }
+
+        if (dwellUntilRef.current === null) {
+          dwellUntilRef.current = now + 6200;
+        } else if (now >= dwellUntilRef.current) {
+          dwellUntilRef.current = null;
+          if (stopIdx < villageLocations.length - 1) {
+            guidedStopIdxRef.current = stopIdx + 1;
+          } else {
+            setIsAutoGuided(false);
+            setIsPaused(true);
+            return;
+          }
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    activeDialogueLoc,
+    hasStartedJourney,
+    isAutoGuided,
+    isPaused,
+    openLocationDialogue,
+    prefersReducedMotion,
+    sceneReady,
+    syncStopsAtT,
+    webGLSupported,
+  ]);
+
   const travelToLocation = useCallback(
-    (loc: VillageLocation) => {
+    (loc: VillageLocation, openDetailsOnArrival = false) => {
       if (!webGLSupported) {
         openLocationDialogue(loc);
         return;
       }
 
-      setActiveDialogueLoc(null);
-      const targetT = DESTINATIONS_3D[loc.id].scrollT;
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      const targetY = Math.round(targetT * maxScroll);
-
-      if (Math.abs(window.scrollY - targetY) <= 20 || prefersReducedMotion) {
-        window.scrollTo({ top: targetY, behavior: 'auto' });
-        openLocationDialogue(loc);
-        return;
+      const idx = villageLocations.findIndex((l) => l.id === loc.id);
+      if (idx >= 0) {
+        guidedStopIdxRef.current = idx;
       }
-
-      pendingTargetRef.current = { loc, targetY };
-      if (pendingTimeoutRef.current) window.clearTimeout(pendingTimeoutRef.current);
-
-      pendingTimeoutRef.current = window.setTimeout(() => {
-        if (pendingTargetRef.current?.loc.id === loc.id) {
-          pendingTargetRef.current = null;
-          openLocationDialogue(loc);
-        }
-      }, 1450);
-
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
+      if (!hasStartedJourney) {
+        boardingUntilRef.current = performance.now() + (prefersReducedMotion ? 50 : 750);
+      }
+      setHasStartedJourney(true);
+      setActiveDialogueLoc(null);
+      setIsAutoGuided(true);
+      setIsPaused(false);
+      dwellUntilRef.current = null;
+      openOnArrivalRef.current = openDetailsOnArrival ? loc.id : null;
     },
-    [openLocationDialogue, prefersReducedMotion, webGLSupported]
+    [hasStartedJourney, openLocationDialogue, prefersReducedMotion, webGLSupported]
   );
 
   useEffect(() => {
     if (!initialLocationId) return;
     const match = villageLocations.find((l) => l.id === initialLocationId);
     if (match) {
-      const t = window.setTimeout(() => travelToLocation(match), 350);
+      const t = window.setTimeout(() => travelToLocation(match, true), 350);
       return () => window.clearTimeout(t);
     }
   }, [initialLocationId, travelToLocation]);
 
   const handleReturnToEntrance = useCallback(() => {
     setActiveDialogueLoc(null);
+    setIsAutoGuided(false);
+    setIsPaused(false);
+    setHasStartedJourney(false);
+    guidedStopIdxRef.current = 0;
+    dwellUntilRef.current = null;
+    openOnArrivalRef.current = null;
+    journeyTRef.current = 0;
+    prevTRef.current = 0;
     setScrollDir(-1);
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-    });
+    setScrollT(0);
+    setCurrentLocationId(null);
+    setNearbyId(null);
+    setActionState('wave');
+    programmaticScrollLockRef.current = performance.now() + 200;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [prefersReducedMotion]);
 
-  const handleStartRide = useCallback(() => {
+  const handleStartJourney = useCallback(() => {
     soundEngine.playPopupChime();
-    travelToLocation(villageLocations[0]);
-  }, [travelToLocation]);
+    setHasStartedJourney(true);
+    setIsAutoGuided(true);
+    setIsPaused(false);
+    guidedStopIdxRef.current = 0;
+    dwellUntilRef.current = null;
+    openOnArrivalRef.current = null;
+    boardingUntilRef.current = performance.now() + (prefersReducedMotion ? 50 : 750);
+  }, [prefersReducedMotion]);
+
+  const handlePreviousHouse = useCallback(() => {
+    const refId = nearbyId ?? currentLocationId;
+    const curIdx = refId ? villageLocations.findIndex((l) => l.id === refId) : 0;
+    const prevIdx = Math.max(0, curIdx - 1);
+    travelToLocation(villageLocations[prevIdx], false);
+  }, [currentLocationId, nearbyId, travelToLocation]);
+
+  const handleNextHouse = useCallback(() => {
+    const refId = nearbyId ?? currentLocationId;
+    const curIdx = refId ? villageLocations.findIndex((l) => l.id === refId) : -1;
+    const nextIdx = Math.min(villageLocations.length - 1, Math.max(0, curIdx + 1));
+    travelToLocation(villageLocations[nextIdx], false);
+  }, [currentLocationId, nearbyId, travelToLocation]);
+
+  const handleTogglePause = useCallback(() => {
+    const atFinalStop = journeyTRef.current >= DESTINATIONS_3D.connect.scrollT - 0.015;
+    if (isPaused || !isAutoGuided) {
+      if (atFinalStop) {
+        journeyTRef.current = 0;
+        prevTRef.current = 0;
+        setScrollT(0);
+        guidedStopIdxRef.current = 0;
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        const refId = nearbyId ?? currentLocationId;
+        const curIdx = refId ? villageLocations.findIndex((l) => l.id === refId) : 0;
+        const curStopT = DESTINATIONS_3D[villageLocations[curIdx].id].scrollT;
+        if (Math.abs(journeyTRef.current - curStopT) < 0.025 && curIdx < villageLocations.length - 1) {
+          guidedStopIdxRef.current = curIdx + 1;
+        } else {
+          guidedStopIdxRef.current = Math.max(0, curIdx);
+        }
+      }
+      dwellUntilRef.current = null;
+      setIsAutoGuided(true);
+      setIsPaused(false);
+    } else {
+      setIsPaused(true);
+      setIsScrolling(false);
+      dwellUntilRef.current = null;
+    }
+  }, [currentLocationId, isAutoGuided, isPaused, nearbyId]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -378,7 +528,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             />
           }
           onToggleSound={handleToggleSound}
-          onSelectLocation={travelToLocation}
+          onSelectLocation={(loc) => travelToLocation(loc, true)}
           onReturnToEntrance={handleReturnToEntrance}
         />
       </div>
@@ -398,6 +548,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             <Suspense fallback={null}>
               <LazyVillageScene3D
                 scrollT={scrollT}
+                hasStartedJourney={hasStartedJourney}
                 isScrolling={isScrolling}
                 scrollDirection={scrollDir}
                 actionState={actionState}
@@ -410,10 +561,10 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
                 weatherCondition={effectiveCondition ?? 'sunny'}
                 windSpeedKmh={effectiveWindSpeed}
                 lighting={lighting}
-                onSelectLocation={travelToLocation}
+                onSelectLocation={(loc) => travelToLocation(loc, true)}
                 onCollectStar={handleCollectStar}
                 onCuteChirp={() => soundEngine.playCuteChirp()}
-                onStartRide={handleStartRide}
+                onStartRide={handleStartJourney}
                 onReady={() => setSceneReady(true)}
               />
             </Suspense>
@@ -424,16 +575,43 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
 
-          {sceneReady && (
+          {/* Welcome Screen Prompt Before Journey Starts */}
+          {sceneReady && !hasStartedJourney && !activeDialogueLoc && (
+            <div className="pointer-events-none fixed inset-x-3 bottom-4 z-20 flex justify-center pb-[env(safe-area-inset-bottom)] sm:bottom-6">
+              <div className="pointer-events-auto w-full max-w-[440px] rounded-2xl border border-[#7C5332]/35 bg-[#FFF9ED]/88 px-5 py-4 text-center text-[#3A2416] shadow-[0_16px_42px_rgba(24,14,7,0.28)] backdrop-blur-md">
+                <p className="font-editorial text-lg font-bold tracking-[0.06em] text-[#3A2416] sm:text-xl">
+                  WELCOME TO MY VILLAGE
+                </p>
+                <p className="mt-1 text-xs text-[#6B462B] sm:text-sm">
+                  &ldquo;Come along and explore my journey.&rdquo;
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartJourney}
+                  className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#2D6E3E]/35 bg-[#2E7043] px-5 py-2.5 text-xs font-semibold text-[#FFF9ED] shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#245B35] cursor-pointer sm:text-sm"
+                >
+                  <span>Start My Journey</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom-Center Guided Journey Interface */}
+          {sceneReady && hasStartedJourney && (
             <BottomJourneyNav
               scrollT={scrollT}
               currentLocationId={currentLocationId}
               nearbyId={nearbyId}
               activeDialogueId={activeDialogueLoc?.id ?? null}
               isOnBridge={isOnBridge}
-              onSelectLocation={travelToLocation}
-              onOpenCurrentDetails={openLocationDialogue}
-              onReturnToStart={handleReturnToEntrance}
+              isPaused={isPaused}
+              isAutoGuided={isAutoGuided}
+              onPreviousHouse={handlePreviousHouse}
+              onNextHouse={handleNextHouse}
+              onTogglePause={handleTogglePause}
+              onSelectLocation={(loc) => travelToLocation(loc, false)}
+              onExploreCurrentHouse={openLocationDialogue}
             />
           )}
         </>
@@ -452,18 +630,15 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
         hasNext={activeIdx >= 0 && activeIdx < villageLocations.length - 1}
         onPrevious={() => {
           if (activeIdx > 0) {
-            travelToLocation(villageLocations[activeIdx - 1]);
+            travelToLocation(villageLocations[activeIdx - 1], true);
           }
         }}
         onNext={() => {
           if (activeIdx >= 0 && activeIdx < villageLocations.length - 1) {
-            travelToLocation(villageLocations[activeIdx + 1]);
+            travelToLocation(villageLocations[activeIdx + 1], true);
           }
         }}
         onClose={() => {
-          if (activeDialogueLoc) {
-            dismissedStopRef.current = activeDialogueLoc.id;
-          }
           setActiveDialogueLoc(null);
           setActionState('idle');
         }}

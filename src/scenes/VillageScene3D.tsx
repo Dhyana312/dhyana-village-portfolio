@@ -244,6 +244,7 @@ function ScrollCameraRig({
 
 interface VillageScene3DProps {
   scrollT: number;
+  hasStartedJourney: boolean;
   isScrolling: boolean;
   scrollDirection: 1 | -1;
   actionState: Character3DState;
@@ -273,6 +274,7 @@ function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
 
 export function VillageScene3D({
   scrollT,
+  hasStartedJourney,
   isScrolling,
   scrollDirection,
   actionState,
@@ -349,6 +351,7 @@ export function VillageScene3D({
 
         <DhyanaCharacter3D
           targetT={scrollT}
+          hasStartedJourney={hasStartedJourney}
           isScrolling={isScrolling}
           scrollDirection={scrollDirection}
           actionState={actionState}

@@ -9,6 +9,19 @@ export interface WoodlandTextureSet {
   woodPlankMap: THREE.CanvasTexture;
   cobblePathMap: THREE.CanvasTexture;
   plasterWallMap: THREE.CanvasTexture;
+  oakLeafCardMap: THREE.CanvasTexture;
+  shrubCardMap: THREE.CanvasTexture;
+  grassBladeMap: THREE.CanvasTexture;
+  wildflowerMap: THREE.CanvasTexture;
+}
+
+function finalizeSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function makeCanvas(size = 256): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
@@ -212,6 +225,131 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     }
   }
 
+  // 7. Painted Botanical Oak Leaf Canopy Cluster Card (transparent cutout so light passes between leaves)
+  const [leafCanvas, leafCtx] = makeCanvas(256);
+  if (leafCtx) {
+    leafCtx.clearRect(0, 0, 256, 256);
+    const leafShades = ['#2C6E31', '#3B843A', '#4B9B42', '#62B14B', '#255D2A'];
+    for (let i = 0; i < 68; i++) {
+      const ang = (i * 2.39996) % (Math.PI * 2);
+      const rad = Math.sqrt((i + 1) / 70) * 92;
+      const lx = 128 + Math.cos(ang) * rad;
+      const ly = 128 + Math.sin(ang) * rad * 0.92;
+      const rot = ang + (i % 3) * 0.35;
+      const len = 26 + (i % 4) * 7;
+      const wid = 13 + (i % 3) * 4;
+
+      leafCtx.save();
+      leafCtx.translate(lx, ly);
+      leafCtx.rotate(rot);
+      leafCtx.fillStyle = leafShades[i % leafShades.length];
+      leafCtx.beginPath();
+      leafCtx.moveTo(-len, 0);
+      leafCtx.bezierCurveTo(-len * 0.4, -wid, len * 0.4, -wid * 0.9, len, 0);
+      leafCtx.bezierCurveTo(len * 0.4, wid * 0.9, -len * 0.4, wid, -len, 0);
+      leafCtx.fill();
+
+      // Central leaf vein highlight
+      leafCtx.strokeStyle = 'rgba(182, 228, 128, 0.36)';
+      leafCtx.lineWidth = 1.6;
+      leafCtx.beginPath();
+      leafCtx.moveTo(-len * 0.75, 0);
+      leafCtx.lineTo(len * 0.75, 0);
+      leafCtx.stroke();
+      leafCtx.restore();
+    }
+  }
+
+  // 8. Painted Layered Fern & Shrub Branch Cutout Card
+  const [shrubCanvas, shrubCtx] = makeCanvas(256);
+  if (shrubCtx) {
+    shrubCtx.clearRect(0, 0, 256, 256);
+    const shrubGreens = ['#266932', '#35803D', '#4A9946', '#5BAD4E'];
+    for (let s = 0; s < 13; s++) {
+      const spread = (s - 6) * 0.16;
+      const stemLen = 145 + (s % 3) * 28;
+      shrubCtx.save();
+      shrubCtx.translate(128, 242);
+      shrubCtx.rotate(spread);
+      shrubCtx.strokeStyle = '#385F2C';
+      shrubCtx.lineWidth = 4;
+      shrubCtx.beginPath();
+      shrubCtx.moveTo(0, 0);
+      shrubCtx.lineTo(0, -stemLen);
+      shrubCtx.stroke();
+
+      for (let k = 1; k <= 6; k++) {
+        const yPos = -k * (stemLen / 6.5);
+        const w = (7 - k) * 5.2;
+        shrubCtx.fillStyle = shrubGreens[(s + k) % shrubGreens.length];
+        shrubCtx.beginPath();
+        shrubCtx.ellipse(-w * 0.7, yPos, w, w * 0.42, -0.45, 0, Math.PI * 2);
+        shrubCtx.ellipse(w * 0.7, yPos, w, w * 0.42, 0.45, 0, Math.PI * 2);
+        shrubCtx.fill();
+      }
+      shrubCtx.restore();
+    }
+  }
+
+  // 9. Natural Countryside Grass-Blade Tuft Cutout
+  const [grassCanvas, grassCtx] = makeCanvas(128);
+  if (grassCtx) {
+    grassCtx.clearRect(0, 0, 128, 128);
+    const bladeColors = ['#3B873A', '#4EA247', '#2E6E30', '#6AB553'];
+    for (let b = 0; b < 11; b++) {
+      const bx = 28 + b * 7;
+      const tilt = (b - 5) * 6.5;
+      const bh = 68 + (b % 3) * 20;
+      grassCtx.fillStyle = bladeColors[b % bladeColors.length];
+      grassCtx.beginPath();
+      grassCtx.moveTo(bx - 4, 126);
+      grassCtx.quadraticCurveTo(bx + tilt * 0.35, 126 - bh * 0.55, bx + tilt, 126 - bh);
+      grassCtx.quadraticCurveTo(bx + tilt * 0.45 + 3, 126 - bh * 0.5, bx + 4, 126);
+      grassCtx.fill();
+    }
+  }
+
+  // 10. Delicate Painted Botanical Wildflower Sprig Cutout (no candy balls!)
+  const [flowerCanvas, flowerCtx] = makeCanvas(128);
+  if (flowerCtx) {
+    flowerCtx.clearRect(0, 0, 128, 128);
+    // Thin green stems & narrow basal leaves
+    flowerCtx.strokeStyle = '#337939';
+    flowerCtx.lineWidth = 3.5;
+    for (const [tx, ty] of [
+      [64, 34],
+      [42, 52],
+      [86, 48],
+    ]) {
+      flowerCtx.beginPath();
+      flowerCtx.moveTo(64, 124);
+      flowerCtx.quadraticCurveTo((64 + tx) * 0.5, 86, tx, ty);
+      flowerCtx.stroke();
+
+      // 5 delicate petals tinted white/cream so instanceColor tints cleanly
+      for (let p = 0; p < 5; p++) {
+        const pa = (p / 5) * Math.PI * 2;
+        flowerCtx.fillStyle = '#FFFDF9';
+        flowerCtx.beginPath();
+        flowerCtx.ellipse(
+          tx + Math.cos(pa) * 9,
+          ty + Math.sin(pa) * 9,
+          6.5,
+          4.2,
+          pa,
+          0,
+          Math.PI * 2
+        );
+        flowerCtx.fill();
+      }
+      // Golden flower center
+      flowerCtx.fillStyle = '#F5BE3A';
+      flowerCtx.beginPath();
+      flowerCtx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+      flowerCtx.fill();
+    }
+  }
+
   cachedWoodlandTextures = {
     barkMap: finalizeTexture(barkCanvas, 1, 2),
     mossRoofMap: finalizeTexture(roofCanvas, 2, 2),
@@ -219,6 +357,10 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     woodPlankMap: finalizeTexture(plankCanvas, 1, 1),
     cobblePathMap: finalizeTexture(cobbleCanvas, 2, 32),
     plasterWallMap: finalizeTexture(plasterCanvas, 1, 1),
+    oakLeafCardMap: finalizeSpriteTexture(leafCanvas),
+    shrubCardMap: finalizeSpriteTexture(shrubCanvas),
+    grassBladeMap: finalizeSpriteTexture(grassCanvas),
+    wildflowerMap: finalizeSpriteTexture(flowerCanvas),
   };
 
   return cachedWoodlandTextures;

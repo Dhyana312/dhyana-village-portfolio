@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, ChevronLeft, RotateCcw, Volume2 } from 'lucide-react';
+import { ArrowRight, RotateCcw } from 'lucide-react';
 import { useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { BRIDGE_INFO, DESTINATIONS_3D } from '../data/world3d';
@@ -16,12 +16,6 @@ import { usePortfolioContent } from '../hooks/usePortfolioContent';
 import { useResponsiveViewport } from '../hooks/useResponsiveViewport';
 import { isWebGLAvailable } from '../utils/webglCheck';
 import { soundEngine } from '../utils/soundEffects';
-import {
-  WELCOME_STORY_TEXT,
-  voiceNarrator,
-  type CharacterVoiceId,
-  type NarrationState,
-} from '../utils/voiceNarrator';
 import { trackPortfolioVisit, trackSectionView } from '../utils/analytics';
 import {
   WEATHER_REFRESH_MS,
@@ -40,33 +34,6 @@ import {
 const LazyVillageScene3D = lazy(() =>
   import('../scenes/VillageScene3D').then((m) => ({ default: m.VillageScene3D }))
 );
-
-const STOP_VOICE_LINES: Record<LocationId, { voice: CharacterVoiceId; text: string }> = {
-  welcome: {
-    voice: 'dhyana',
-    text: "Here is About Me Cottage! Step inside to know my story, background, and creative journey.",
-  },
-  skills: {
-    voice: 'skills',
-    text: "Hello, I'm Flora! Welcome to Skills Garden, where Dhyana's tech stack and AI tools grow.",
-  },
-  experience: {
-    voice: 'experience',
-    text: "I'm Rowan at Experience Workshop! Explore Dhyana's internships and real analytics dashboards.",
-  },
-  projects: {
-    voice: 'projects',
-    text: "Welcome to Project Village! I'm Leo — discover the full-stack and AI products built here.",
-  },
-  education: {
-    voice: 'education',
-    text: "I'm Eleanor in Education Library! Browse Dhyana's computer science degree and certifications.",
-  },
-  connect: {
-    voice: 'connect',
-    text: "Welcome to Contact Cottage! I'm Pip — send Dhyana a message anytime or download her resume.",
-  },
-};
 
 interface GameWorldProps {
   initialLocationId?: LocationId | null;
@@ -176,20 +143,12 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   const dwellUntilRef = useRef<number | null>(null);
   const openOnArrivalRef = useRef<LocationId | null>(null);
   const programmaticScrollLockRef = useRef(0);
-  const lastSpokenStopRef = useRef<LocationId | null>(null);
-  const introSpokenRef = useRef(false);
 
   const [hasStartedJourney, setHasStartedJourney] = useState(Boolean(initialLocationId));
   const [isAutoGuided, setIsAutoGuided] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [journeyCompleted, setJourneyCompleted] = useState(false);
   const [isResettingToStart, setIsResettingToStart] = useState(false);
-  const [narration, setNarration] = useState<NarrationState>({
-    isSpeaking: false,
-    speaker: 'Dhyana',
-    caption: WELCOME_STORY_TEXT,
-    voiceId: 'dhyana',
-  });
   const [scrollT, setScrollT] = useState(0);
   const [isScrolling, setIsScrolling] = useState(false);
   const [scrollDir, setScrollDir] = useState<1 | -1>(1);
@@ -242,34 +201,12 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
 
   useEffect(() => {
     soundEngine.setEnabled(soundEnabled);
-    voiceNarrator.setEnabled(soundEnabled);
   }, [soundEnabled]);
-
-  useEffect(() => {
-    return voiceNarrator.subscribe(setNarration);
-  }, []);
-
-  useEffect(() => {
-    if (sceneReady && !hasStartedJourney && !introSpokenRef.current) {
-      introSpokenRef.current = true;
-      voiceNarrator.speak(WELCOME_STORY_TEXT, 'dhyana', { queueGestureIfBlocked: true });
-    }
-  }, [hasStartedJourney, sceneReady]);
-
-  useEffect(() => {
-    if (!hasStartedJourney || isResettingToStart || !nearbyId) return;
-    if (lastSpokenStopRef.current !== nearbyId) {
-      lastSpokenStopRef.current = nearbyId;
-      const line = STOP_VOICE_LINES[nearbyId];
-      voiceNarrator.speak(line.text, line.voice);
-    }
-  }, [hasStartedJourney, isResettingToStart, nearbyId]);
 
   useEffect(() => {
     return () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
       soundEngine.teardown();
-      voiceNarrator.stop();
     };
   }, []);
 
@@ -556,11 +493,9 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     setJourneyCompleted(false);
     setIsAutoGuided(false);
     setIsPaused(true);
-    lastSpokenStopRef.current = null;
     dwellUntilRef.current = null;
     openOnArrivalRef.current = null;
     setIsResettingToStart(true);
-    voiceNarrator.speak("Driving back to the village entrance!", 'dhyana');
   }, []);
 
   const handleRestartJourney = useCallback(() => {
@@ -572,9 +507,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     soundEngine.playPopupChime();
     setIsResettingToStart(false);
     setJourneyCompleted(false);
-    lastSpokenStopRef.current = null;
     setHasStartedJourney(true);
-    voiceNarrator.speak("Hello! My name is Dhyana — let's go to my village trail!", 'dhyana');
     setIsAutoGuided(true);
     setIsPaused(false);
     guidedStopIdxRef.current = 0;
@@ -710,99 +643,55 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
 
-          {/* Welcome Story Intro & Start Prompt Before Journey Starts */}
+          {/* Welcome Screen Prompt Before Journey Starts */}
           {sceneReady && !hasStartedJourney && !activeDialogueLoc && (
-            <div className="pointer-events-none fixed inset-x-3 bottom-3 z-25 flex justify-center pb-[env(safe-area-inset-bottom)] sm:bottom-5">
-              <div className="pointer-events-auto w-full max-w-[490px] rounded-2xl border border-[#7C5332]/35 bg-[#FFF9ED]/90 px-4 py-3.5 text-center text-[#3A2416] shadow-[0_16px_42px_rgba(24,14,7,0.28)] backdrop-blur-md sm:px-5 sm:py-4">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#2E7043]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[#245934]">
-                  <Volume2
-                    className={`h-3 w-3 ${narration.isSpeaking ? 'animate-pulse' : ''}`}
-                  />
-                  <span>
-                    {narration.speaker}: Story Caption
-                  </span>
-                </div>
-                <p className="mt-1.5 font-editorial text-base font-bold tracking-[0.06em] text-[#3A2416] sm:text-xl">
+            <div className="pointer-events-none fixed inset-x-3 bottom-4 z-20 flex justify-center pb-[env(safe-area-inset-bottom)] sm:bottom-6">
+              <div className="pointer-events-auto w-full max-w-[440px] rounded-2xl border border-[#7C5332]/35 bg-[#FFF9ED]/88 px-5 py-4 text-center text-[#3A2416] shadow-[0_16px_42px_rgba(24,14,7,0.28)] backdrop-blur-md">
+                <p className="font-editorial text-lg font-bold tracking-[0.06em] text-[#3A2416] sm:text-xl">
                   WELCOME TO MY VILLAGE
                 </p>
-                <p className="mt-1 rounded-xl border border-[#7C5332]/15 bg-white/65 px-3 py-2 text-[11px] leading-relaxed text-[#4D301D] sm:text-xs">
-                  &ldquo;{narration.voiceId && narration.voiceId !== 'dhyana' ? narration.caption : WELCOME_STORY_TEXT}&rdquo;
+                <p className="mt-1 text-xs text-[#6B462B] sm:text-sm">
+                  &ldquo;Come along and explore my journey.&rdquo;
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => voiceNarrator.speak(WELCOME_STORY_TEXT, 'dhyana')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#7C5332]/25 bg-white/75 px-3.5 py-2 text-xs font-semibold text-[#4D301D] shadow-sm transition-colors hover:bg-[#F4C542]/25 cursor-pointer"
-                  >
-                    <Volume2 className="h-3.5 w-3.5 text-[#2E7043]" />
-                    <span>Hear Dhyana</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleStartJourney}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#2D6E3E]/35 bg-[#2E7043] px-5 py-2 text-xs font-semibold text-[#FFF9ED] shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#245B35] cursor-pointer sm:text-sm"
-                  >
-                    <span>Start My Journey</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleStartJourney}
+                  className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#2D6E3E]/35 bg-[#2E7043] px-5 py-2.5 text-xs font-semibold text-[#FFF9ED] shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#245B35] cursor-pointer sm:text-sm"
+                >
+                  <span>Start My Journey</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
           )}
 
-          {/* Unified Non-Overlapping Journey Completion Screen at Final Cottage */}
+          {/* Journey Completion Screen at Final Cottage */}
           {sceneReady &&
             journeyCompleted &&
             !isResettingToStart &&
             !activeDialogueLoc && (
-              <div className="pointer-events-none fixed inset-x-2 bottom-2.5 z-30 flex justify-center pb-[env(safe-area-inset-bottom)] sm:bottom-4">
-                <div className="pointer-events-auto w-full max-w-[540px] rounded-2xl border border-[#7C5332]/35 bg-[#FFF9ED]/92 px-4 py-3.5 text-center text-[#3A2416] shadow-[0_16px_42px_rgba(24,14,7,0.28)] backdrop-blur-md sm:px-5 sm:py-4">
+              <div className="pointer-events-none fixed inset-x-3 bottom-28 z-25 flex justify-center sm:bottom-32">
+                <div className="pointer-events-auto w-full max-w-[440px] rounded-2xl border border-[#7C5332]/35 bg-[#FFF9ED]/92 px-5 py-4 text-center text-[#3A2416] shadow-[0_16px_42px_rgba(24,14,7,0.28)] backdrop-blur-md">
                   <p className="font-editorial text-lg font-bold tracking-[0.06em] text-[#3A2416] sm:text-xl">
                     JOURNEY COMPLETED!
                   </p>
-                  <p className="mt-0.5 text-xs text-[#6B462B] sm:text-sm">
+                  <p className="mt-1 text-xs text-[#6B462B] sm:text-sm">
                     &ldquo;You&apos;ve explored my little village. Thank you for coming along!&rdquo;
                   </p>
-                  {narration.caption && (
-                    <p className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-[#367247]/10 px-2.5 py-1 text-[10px] text-[#274B2F] sm:text-[11px]">
-                      <Volume2 className={`h-3 w-3 shrink-0 ${narration.isSpeaking ? 'animate-pulse' : ''}`} />
-                      <span className="truncate">
-                        <strong>{narration.speaker}:</strong> &ldquo;{narration.caption}&rdquo;
-                      </span>
-                    </p>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handlePreviousHouse}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#7C5332]/25 bg-white/70 px-3 py-2 text-[11px] font-semibold text-[#3A2416] transition-colors hover:bg-[#F4C542]/25 cursor-pointer"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Previous</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRestartJourney}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#2D6E3E]/35 bg-[#2E7043] px-4 py-2 text-xs font-semibold text-[#FFF9ED] shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#245B35] cursor-pointer sm:text-sm"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      <span>Start Journey Again</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openLocationDialogue(villageLocations[villageLocations.length - 1])}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#2D6E3E]/30 bg-[#2E7043]/15 px-3 py-2 text-[11px] font-semibold text-[#235432] transition-colors hover:bg-[#2E7043]/25 cursor-pointer"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      <span>Contact Cottage</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRestartJourney}
+                    className="mt-3.5 inline-flex items-center justify-center gap-2 rounded-xl border border-[#2D6E3E]/35 bg-[#2E7043] px-5 py-2.5 text-xs font-semibold text-[#FFF9ED] shadow-md transition-all hover:-translate-y-0.5 hover:bg-[#245B35] cursor-pointer sm:text-sm"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Start Journey Again</span>
+                  </button>
                 </div>
               </div>
             )}
 
-          {/* Bottom-Center Guided Journey Interface (hidden cleanly during completion screen) */}
-          {sceneReady && hasStartedJourney && !isResettingToStart && !journeyCompleted && (
+          {/* Bottom-Center Guided Journey Interface */}
+          {sceneReady && hasStartedJourney && !isResettingToStart && (
             <BottomJourneyNav
               scrollT={scrollT}
               currentLocationId={currentLocationId}
@@ -811,7 +700,6 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
               isOnBridge={isOnBridge}
               isPaused={isPaused}
               isAutoGuided={isAutoGuided}
-              narration={narration}
               onPreviousHouse={handlePreviousHouse}
               onNextHouse={handleNextHouse}
               onTogglePause={handleTogglePause}

@@ -1,8 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, Volume2 } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { villageLocations, type LocationId, type VillageLocation } from '../data/houses';
 import { DESTINATIONS_3D } from '../data/world3d';
-import type { NarrationState } from '../utils/voiceNarrator';
 
 interface BottomJourneyNavProps {
   scrollT: number;
@@ -12,7 +11,6 @@ interface BottomJourneyNavProps {
   isOnBridge: boolean;
   isPaused: boolean;
   isAutoGuided: boolean;
-  narration?: NarrationState;
   onPreviousHouse: () => void;
   onNextHouse: () => void;
   onTogglePause: () => void;
@@ -60,7 +58,6 @@ export function BottomJourneyNav({
   isOnBridge,
   isPaused,
   isAutoGuided,
-  narration,
   onPreviousHouse,
   onNextHouse,
   onTogglePause,
@@ -126,19 +123,6 @@ export function BottomJourneyNav({
                 <p className="mt-0.5 truncate text-[11px] text-[#6B462B] sm:text-xs">
                   {subtitle}
                 </p>
-                {narration?.caption && (
-                  <p className="mt-1 flex items-center gap-1.5 rounded-lg bg-[#367247]/10 px-2 py-1 text-[10px] leading-snug text-[#274B2F] sm:text-[11px]">
-                    <Volume2
-                      className={`h-3 w-3 shrink-0 text-[#2E7043] ${
-                        narration.isSpeaking ? 'animate-pulse' : 'opacity-70'
-                      }`}
-                    />
-                    <span className="truncate">
-                      <strong className="font-semibold">{narration.speaker}:</strong>{' '}
-                      &ldquo;{narration.caption}&rdquo;
-                    </span>
-                  </p>
-                )}
               </motion.div>
             </AnimatePresence>
           </div>

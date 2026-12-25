@@ -378,7 +378,6 @@ export function VillageScene3D({
           windSpeedKmh={windSpeedKmh}
           showButterflies={showButterflies}
           lanternGlow={lighting.lanternGlow}
-          timePhase={lighting.phase}
           collectedStars={collectedStars}
           onCollectStar={onCollectStar}
           onCuteChirp={onCuteChirp}

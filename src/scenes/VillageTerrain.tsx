@@ -368,18 +368,18 @@ export function VillageTerrain({
     const mPos = mGeo.attributes.position;
     const mCol = new Float32Array(mPos.count * 3);
 
-    // Asymmetric Dolomite skyline scaled cleanly so horizon peaks frame the village without overpowering the sky
+    // Asymmetric Dolomite peak spires matching photo skyline (left grand massif, central notch, sawtooth right towers)
     const peaks = [
-      { cx: -115, w: 18, h: 21 },
-      { cx: -86, w: 14, h: 27 },
-      { cx: -60, w: 17, h: 24 },
-      { cx: -32, w: 15, h: 28 },
-      { cx: -6, w: 14, h: 17 },
-      { cx: 18, w: 12, h: 23 },
-      { cx: 40, w: 11, h: 26 },
-      { cx: 62, w: 12, h: 24 },
-      { cx: 86, w: 14, h: 25 },
-      { cx: 116, w: 18, h: 20 },
+      { cx: -115, w: 18, h: 38 },
+      { cx: -86, w: 14, h: 49 },
+      { cx: -60, w: 17, h: 44 },
+      { cx: -32, w: 15, h: 52 },
+      { cx: -6, w: 14, h: 32 },
+      { cx: 18, w: 12, h: 43 },
+      { cx: 40, w: 11, h: 48 },
+      { cx: 62, w: 12, h: 45 },
+      { cx: 86, w: 14, h: 47 },
+      { cx: 116, w: 18, h: 37 },
     ];
 
     const cScree = new THREE.Color('#B4BEC7');
@@ -407,13 +407,13 @@ export function VillageTerrain({
 
       // Sharp jagged alpine ridges + vertical limestone gullies
       const sawtooth =
-        (1 - Math.abs(Math.sin(x * 0.145 + 0.4))) * 3.6 +
-        (1 - Math.abs(Math.sin(x * 0.31 - z * 0.08))) * 1.8;
-      const gully = Math.sin(x * 0.52 + z * 0.18) * 1.0 * (1 - zFrac * 0.5);
-      const y = Math.max(0, (peakH + sawtooth + gully) * Math.pow(depthEnv, 0.72) * (0.45 + 0.55 * frontScreeBias) - 1.0);
+        (1 - Math.abs(Math.sin(x * 0.145 + 0.4))) * 7.2 +
+        (1 - Math.abs(Math.sin(x * 0.31 - z * 0.08))) * 3.4;
+      const gully = Math.sin(x * 0.52 + z * 0.18) * 1.9 * (1 - zFrac * 0.5);
+      const y = Math.max(0, (peakH + sawtooth + gully) * Math.pow(depthEnv, 0.72) * (0.45 + 0.55 * frontScreeBias) - 1.5);
       mPos.setY(i, y);
 
-      const rel = THREE.MathUtils.clamp(y / 26, 0, 1);
+      const rel = THREE.MathUtils.clamp(y / 44, 0, 1);
       if (zFrac > 0.68 || rel < 0.32) {
         // Pale scree & talus chutes sweeping down into foothills
         tmpCol.copy(cScree).lerp(cCliff, THREE.MathUtils.clamp((rel - 0.12) * 1.8, 0, 0.65));
@@ -447,10 +447,10 @@ export function VillageTerrain({
       const zNorm = THREE.MathUtils.clamp((z - -130) / 44, 0, 1);
       const crossEnv = Math.sin(zNorm * Math.PI);
       const absX = Math.abs(x);
-      // V-shaped alpine valley opening in center, rising gently on left (-x) and right (+x)
-      const shoulderLift = Math.pow(THREE.MathUtils.clamp((absX - 12) / 88, 0, 1), 1.15) * 15;
-      const centerSaddle = Math.exp(-(x * x) / (28 * 28)) * 5.2;
-      const undulation = Math.sin(x * 0.085 + z * 0.07) * 1.4 + Math.cos(x * 0.17) * 0.75;
+      // V-shaped alpine valley opening in center, rising high on left (-x) and right (+x)
+      const shoulderLift = Math.pow(THREE.MathUtils.clamp((absX - 10) / 85, 0, 1), 1.12) * 26;
+      const centerSaddle = Math.exp(-(x * x) / (28 * 28)) * 9.5;
+      const undulation = Math.sin(x * 0.085 + z * 0.07) * 2.2 + Math.cos(x * 0.17) * 1.1;
       const y = Math.max(0, (shoulderLift + centerSaddle + undulation) * crossEnv);
       fPos.setY(i, y);
 
@@ -696,6 +696,11 @@ export function VillageTerrain({
             roughness={0.94}
             metalness={0.02}
           />
+        </mesh>
+        {/* Soft Atmospheric Alpine Mist Band Along Mountain Base */}
+        <mesh position={[0, 9.5, -116]}>
+          <planeGeometry args={[280, 19]} />
+          <meshBasicMaterial color="#D5E3EE" transparent opacity={0.22} depthWrite={false} />
         </mesh>
       </group>
 

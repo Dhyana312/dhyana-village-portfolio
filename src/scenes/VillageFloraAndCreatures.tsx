@@ -3,8 +3,6 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { BRIDGE_INFO, DESTINATIONS_3D, TRAIL_CURVE, distanceToRiver, distanceToTrail, getTerrainHeight } from '../data/world3d';
-import type { DayPhase } from '../utils/timePhase';
-import { voiceNarrator } from '../utils/voiceNarrator';
 import { getWoodlandTextures } from './woodlandTextures';
 import { NaturalFlower3D } from './NaturalFlower3D';
 
@@ -892,55 +890,27 @@ function Cat3D({
 }
 
 /**
- * Flying 3D Bird gliding in gentle arcs overhead during daytime,
- * slowing and settling still to roost once night arrives.
+ * Flying 3D Bird gliding in gentle arcs overhead.
  */
 function FlyingBird3D({
   center,
   color,
-  timePhase,
   reducedMotion,
 }: {
   center: [number, number, number];
   color: string;
-  timePhase: DayPhase;
   reducedMotion: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
-  const leftWingRef = useRef<THREE.Mesh>(null);
-  const rightWingRef = useRef<THREE.Mesh>(null);
-  const phaseAccumRef = useRef(center[2] * 0.13);
-  const flightActivityRef = useRef(timePhase === 'night' ? 0 : timePhase === 'evening' ? 0.35 : 1);
-
-  useFrame((_, delta) => {
-    if (!ref.current) return;
-    const dt = Math.min(delta, 0.08);
-    const targetActivity =
-      timePhase === 'night' ? 0 : timePhase === 'evening' ? 0.38 : 1;
-
-    flightActivityRef.current = reducedMotion
-      ? targetActivity
-      : THREE.MathUtils.damp(flightActivityRef.current, targetActivity, 0.75, dt);
-
-    const activity = flightActivityRef.current;
-    if (!reducedMotion && activity > 0.025) {
-      phaseAccumRef.current += dt * 0.7 * activity;
-    }
-
-    const t = phaseAccumRef.current;
-    const orbitRadiusScale = THREE.MathUtils.lerp(0.28, 1, activity);
-    const roostY = center[1] - 2.2 * (1 - activity);
-
+  useFrame(({ clock }) => {
+    if (reducedMotion || !ref.current) return;
+    const t = clock.getElapsedTime() * 0.7;
     ref.current.position.set(
-      center[0] + Math.cos(t) * 8 * orbitRadiusScale,
-      roostY + Math.sin(t * 2) * 0.55 * activity,
-      center[2] + Math.sin(t) * 6 * orbitRadiusScale
+      center[0] + Math.cos(t) * 8,
+      center[1] + Math.sin(t * 2) * 0.6,
+      center[2] + Math.sin(t) * 6
     );
     ref.current.rotation.y = -t;
-
-    const wingFlap = activity > 0.03 ? Math.sin(t * 10) * 0.25 * activity : 0;
-    if (leftWingRef.current) leftWingRef.current.rotation.z = 0.25 + wingFlap;
-    if (rightWingRef.current) rightWingRef.current.rotation.z = -0.25 - wingFlap;
   });
 
   return (
@@ -949,11 +919,11 @@ function FlyingBird3D({
         <capsuleGeometry args={[0.09, 0.22, 4, 6]} />
         <meshStandardMaterial color={color} />
       </mesh>
-      <mesh ref={leftWingRef} position={[-0.22, 0.05, 0]} rotation={[0, 0, 0.25]}>
+      <mesh position={[-0.22, 0.05, 0]} rotation={[0, 0, 0.3]}>
         <boxGeometry args={[0.35, 0.04, 0.18]} />
         <meshStandardMaterial color={color} />
       </mesh>
-      <mesh ref={rightWingRef} position={[0.22, 0.05, 0]} rotation={[0, 0, -0.25]}>
+      <mesh position={[0.22, 0.05, 0]} rotation={[0, 0, -0.3]}>
         <boxGeometry args={[0.35, 0.04, 0.18]} />
         <meshStandardMaterial color={color} />
       </mesh>
@@ -1129,15 +1099,14 @@ interface VillageFloraAndCreaturesProps {
   windSpeedKmh?: number;
   showButterflies?: boolean;
   lanternGlow?: number;
-  timePhase?: DayPhase;
   collectedStars: string[];
   onCollectStar: (id: string) => void;
   onCuteChirp: () => void;
 }
 
 /**
- * Roadside Woodland Broadleaf Trees & Subtle Night Fireflies
- * (clean open sky above the trail without overhead wires).
+ * Towering Gnarled Ancient Woodland Canopy Trees + Overhead Paper String-Lantern Garlands
+ * & Drifting Forest Fireflies — matching the magical fairy-tale forest atmosphere!
  */
 function WoodlandCanopyAndGarlands3D({
   reducedMotion,
@@ -1148,21 +1117,62 @@ function WoodlandCanopyAndGarlands3D({
 }) {
   const textures = useMemo(() => getWoodlandTextures(), []);
   const heroLeafClusterGeo = useMemo(() => createBotanicalClusterGeometry(2.55, 2.2, true), []);
+  const garlandsRef = useRef<THREE.Group>(null);
   const firefliesRef = useRef<THREE.InstancedMesh>(null);
 
   const archPairs = HERO_ARCH_PAIRS;
 
-  const treePairs = useMemo(() => {
+  // Precompute curved overhead bough tubes, catenary lantern ropes, and glowing lantern positions
+  const garlandData = useMemo(() => {
+    const lanternPalette = ['#FFA036', '#FFD55C', '#A6E688', '#FFA036', '#FFD55C', '#A6E688', '#FF9F38'];
     return archPairs.map((pair, pi) => {
       const [lx, lz] = pair.left;
       const [rx, rz] = pair.right;
       const ly = getTerrainHeight(lx, lz);
       const ry = getTerrainHeight(rx, rz);
-      return { pi, lx, ly, lz, rx, ry, rz };
+
+      const leftBranchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lx, ly + 3.2, lz),
+        new THREE.Vector3(lx * 0.88, ly + 4.45, lz - 0.12),
+        new THREE.Vector3(lx * 0.78, ly + 5.25, lz + 0.06),
+      ]);
+      const rightBranchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(rx, ry + 3.2, rz),
+        new THREE.Vector3(rx * 0.88, ry + 4.5, rz + 0.12),
+        new THREE.Vector3(rx * 0.78, ry + 5.3, rz - 0.06),
+      ]);
+
+      const ropeStart = new THREE.Vector3(lx * 0.82, ly + 5.15, lz);
+      const ropeEnd = new THREE.Vector3(rx * 0.82, ry + 5.15, rz);
+      const ropeMid = ropeStart
+        .clone()
+        .lerp(ropeEnd, 0.5)
+        .add(new THREE.Vector3(0, -1.25, 0));
+      const ropeCurve = new THREE.CatmullRomCurve3([ropeStart, ropeMid, ropeEnd]);
+
+      const lanterns = lanternPalette.map((color, li) => {
+        const u = 0.14 + (li / (lanternPalette.length - 1)) * 0.72;
+        const pos = ropeCurve.getPointAt(u);
+        return { pos, color };
+      });
+
+      return {
+        pi,
+        lx,
+        ly,
+        lz,
+        rx,
+        ry,
+        rz,
+        leftBranchGeo: new THREE.TubeGeometry(leftBranchCurve, 12, 0.22, 8, false),
+        rightBranchGeo: new THREE.TubeGeometry(rightBranchCurve, 12, 0.22, 8, false),
+        ropeGeo: new THREE.TubeGeometry(ropeCurve, 18, 0.03, 6, false),
+        lanterns,
+      };
     });
   }, [archPairs]);
 
-  // Ambient floating golden woodland fireflies across the forest trail
+  // Ambient floating golden woodland fireflies & dappled sun motes across the forest trail
   const fireflies = useMemo(() => {
     return Array.from({ length: 54 }).map((_, i) => {
       const s1 = Math.sin(i * 19.3) * 0.5 + 0.5;
@@ -1181,6 +1191,11 @@ function WoodlandCanopyAndGarlands3D({
   useFrame(({ clock }) => {
     if (reducedMotion) return;
     const t = clock.getElapsedTime();
+    if (garlandsRef.current) {
+      garlandsRef.current.children.forEach((child, idx) => {
+        child.rotation.z = Math.sin(t * 1.3 + idx * 0.9) * 0.015;
+      });
+    }
     if (firefliesRef.current) {
       fireflies.forEach((ff, i) => {
         ffDummy.position.set(
@@ -1188,7 +1203,7 @@ function WoodlandCanopyAndGarlands3D({
           ff.baseY + Math.sin(t * ff.speed * 1.4 + ff.phase) * 0.45,
           ff.baseZ + Math.cos(t * ff.speed * 0.9 + ff.phase) * 0.7
         );
-        const pulse = (lanternGlow > 0.2 ? 0.65 : 0.28) + Math.sin(t * 3.4 + ff.phase) * 0.25;
+        const pulse = 0.65 + Math.sin(t * 3.4 + ff.phase) * 0.35;
         ffDummy.scale.setScalar(pulse);
         ffDummy.updateMatrix();
         firefliesRef.current!.setMatrixAt(i, ffDummy.matrix);
@@ -1197,10 +1212,12 @@ function WoodlandCanopyAndGarlands3D({
     }
   });
 
+  const lanternEmissive = Math.max(0.85, lanternGlow * 1.75);
+
   return (
     <group>
       {/* Unified Photo-Style Roadside Canopy Trees (Flared Roots, Forked Limbs, Shaded Skirt & Bright Lime Rosettes) */}
-      {treePairs.map((g) => (
+      {garlandData.map((g) => (
         <group key={`arch-${g.pi}`}>
           {[
             { px: g.lx, py: g.ly, pz: g.lz, spin: 0.25 },
@@ -1295,13 +1312,53 @@ function WoodlandCanopyAndGarlands3D({
               ))}
             </group>
           ))}
+
+          {/* Own Separate Boughs for Left & Right Hero Trees (clear open sky between them!) */}
+          <mesh geometry={g.leftBranchGeo} castShadow>
+            <meshStandardMaterial map={textures.barkMap} color="#5E422C" roughness={0.92} />
+          </mesh>
+          <mesh geometry={g.rightBranchGeo} castShadow>
+            <meshStandardMaterial map={textures.barkMap} color="#5E422C" roughness={0.92} />
+          </mesh>
         </group>
       ))}
+
+      {/* Glowing Overhead Catenary String-Lantern Garlands */}
+      <group ref={garlandsRef}>
+        {garlandData.map((g) => (
+          <group key={`garland-${g.pi}`}>
+            <mesh geometry={g.ropeGeo}>
+              <meshStandardMaterial color="#3A281A" roughness={0.9} />
+            </mesh>
+            {g.lanterns.map((ln, li) => (
+              <group key={`paper-lantern-${g.pi}-${li}`} position={[ln.pos.x, ln.pos.y - 0.14, ln.pos.z]}>
+                <mesh position={[0, 0.13, 0]}>
+                  <cylinderGeometry args={[0.05, 0.06, 0.05, 8]} />
+                  <meshStandardMaterial color="#3D2719" />
+                </mesh>
+                <mesh>
+                  <sphereGeometry args={[0.21, 12, 10]} />
+                  <meshStandardMaterial
+                    color={ln.color}
+                    emissive={ln.color}
+                    emissiveIntensity={lanternEmissive}
+                    roughness={0.35}
+                  />
+                </mesh>
+                <mesh position={[0, -0.17, 0]}>
+                  <cylinderGeometry args={[0.05, 0.04, 0.04, 8]} />
+                  <meshStandardMaterial color="#3D2719" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        ))}
+      </group>
 
       {/* Ambient Floating Golden Woodland Fireflies */}
       <instancedMesh ref={firefliesRef} args={[undefined, undefined, fireflies.length]} frustumCulled={false}>
         <sphereGeometry args={[0.065, 6, 6]} />
-        <meshBasicMaterial color="#FFE98A" transparent opacity={lanternGlow > 0.2 ? 0.85 : 0.28} />
+        <meshBasicMaterial color="#FFE98A" transparent opacity={0.82} />
       </instancedMesh>
     </group>
   );
@@ -1312,7 +1369,6 @@ export function VillageFloraAndCreatures({
   windSpeedKmh = 8,
   showButterflies = true,
   lanternGlow = 0.2,
-  timePhase = 'afternoon',
   collectedStars,
   onCollectStar,
   onCuteChirp,
@@ -1399,45 +1455,13 @@ export function VillageFloraAndCreatures({
         />
       ))}
 
-      {/* Living 3D Creatures with Interactive Character Voices */}
+      {/* Living 3D Creatures */}
       {showButterflies && (
         <>
-          <Butterfly3D
-            origin={[-1.5, 0.2, 31]}
-            color="#F4C542"
-            reducedMotion={reducedMotion}
-            onClick={() => {
-              onCuteChirp();
-              voiceNarrator.speak('Flutter by! Look how bright the meadow flowers are!', 'butterfly');
-            }}
-          />
-          <Butterfly3D
-            origin={[5.0, 0.2, 7]}
-            color="#E96B9A"
-            reducedMotion={reducedMotion}
-            onClick={() => {
-              onCuteChirp();
-              voiceNarrator.speak('The skills garden ahead is blooming with tools and talent!', 'butterfly');
-            }}
-          />
-          <Butterfly3D
-            origin={[3.8, 0.2, -33]}
-            color="#55B9D5"
-            reducedMotion={reducedMotion}
-            onClick={() => {
-              onCuteChirp();
-              voiceNarrator.speak("Check out Project Village right beside the plaza!", 'butterfly');
-            }}
-          />
-          <Butterfly3D
-            origin={[-2.0, 0.2, -55]}
-            color="#9463C7"
-            reducedMotion={reducedMotion}
-            onClick={() => {
-              onCuteChirp();
-              voiceNarrator.speak('Education Library has books full of achievements!', 'butterfly');
-            }}
-          />
+          <Butterfly3D origin={[-1.5, 0.2, 31]} color="#F4C542" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[5.0, 0.2, 7]} color="#E96B9A" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[3.8, 0.2, -33]} color="#55B9D5" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+          <Butterfly3D origin={[-2.0, 0.2, -55]} color="#9463C7" reducedMotion={reducedMotion} onClick={onCuteChirp} />
         </>
       )}
 
@@ -1445,59 +1469,16 @@ export function VillageFloraAndCreatures({
       <Bee3D origin={[-4.0, 0.2, -21]} reducedMotion={reducedMotion} />
       <Bee3D origin={[5.2, 0.2, -77]} reducedMotion={reducedMotion} />
 
-      <Rabbit3D
-        origin={[5.4, 0, 14]}
-        coat="#FFFDF8"
-        reducedMotion={reducedMotion}
-        onClick={() => {
-          onCuteChirp();
-          voiceNarrator.speak("Hop hop! Welcome to Dhyana's village trail — lots of skills and projects ahead!", 'rabbit');
-        }}
-      />
-      <Rabbit3D
-        origin={[-3.2, 0, -45]}
-        coat="#E3A86E"
-        reducedMotion={reducedMotion}
-        onClick={() => {
-          onCuteChirp();
-          voiceNarrator.speak("Don't forget to visit Education Library just around the bend!", 'rabbit');
-        }}
-      />
+      <Rabbit3D origin={[5.4, 0, 14]} coat="#FFFDF8" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Rabbit3D origin={[-3.2, 0, -45]} coat="#E3A86E" reducedMotion={reducedMotion} onClick={onCuteChirp} />
 
-      <Cat3D
-        position={[-7.5, 0, 23.2]}
-        rotY={0.7}
-        coat="#F47745"
-        reducedMotion={reducedMotion}
-        onClick={() => {
-          onCuteChirp();
-          voiceNarrator.speak("Meow! I'm keeping watch over Dhyana's cozy cottages. Enjoy the ride!", 'cat');
-        }}
-      />
-      <Cat3D
-        position={[-7.8, 0, -55.8]}
-        rotY={0.6}
-        coat="#493323"
-        reducedMotion={reducedMotion}
-        onClick={() => {
-          onCuteChirp();
-          voiceNarrator.speak("Purr! So many books and certifications wait inside the library!", 'cat');
-        }}
-      />
-      <Cat3D
-        position={[7.2, 0, -76.8]}
-        rotY={-0.6}
-        coat="#F47745"
-        reducedMotion={reducedMotion}
-        onClick={() => {
-          onCuteChirp();
-          voiceNarrator.speak("Meow! Contact Cottage is right here if you'd like to say hello to Dhyana!", 'cat');
-        }}
-      />
+      <Cat3D position={[-7.5, 0, 23.2]} rotY={0.7} coat="#F47745" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Cat3D position={[-7.8, 0, -55.8]} rotY={0.6} coat="#493323" reducedMotion={reducedMotion} onClick={onCuteChirp} />
+      <Cat3D position={[7.2, 0, -76.8]} rotY={-0.6} coat="#F47745" reducedMotion={reducedMotion} onClick={onCuteChirp} />
 
-      <FlyingBird3D center={[0, 7.5, 18]} color="#55B9D5" timePhase={timePhase} reducedMotion={reducedMotion} />
-      <FlyingBird3D center={[2, 8.2, -36]} color="#F47745" timePhase={timePhase} reducedMotion={reducedMotion} />
-      <FlyingBird3D center={[-1, 7.8, -68]} color="#F4C542" timePhase={timePhase} reducedMotion={reducedMotion} />
+      <FlyingBird3D center={[0, 7.5, 18]} color="#55B9D5" reducedMotion={reducedMotion} />
+      <FlyingBird3D center={[2, 8.2, -36]} color="#F47745" reducedMotion={reducedMotion} />
+      <FlyingBird3D center={[-1, 7.8, -68]} color="#F4C542" reducedMotion={reducedMotion} />
     </group>
   );
 }

@@ -5,6 +5,7 @@ let cachedWoodlandTextures: WoodlandTextureSet | null = null;
 export interface WoodlandTextureSet {
   barkMap: THREE.CanvasTexture;
   mossRoofMap: THREE.CanvasTexture;
+  thatchRoofMap: THREE.CanvasTexture;
   woodPlankMap: THREE.CanvasTexture;
   cobblePathMap: THREE.CanvasTexture;
   plasterWallMap: THREE.CanvasTexture;
@@ -177,9 +178,44 @@ export function getWoodlandTextures(): WoodlandTextureSet {
     }
   }
 
+  // 6. Warm Golden-Orange / Russet-Brown Thatched Straw Cottage Roof
+  const [thatchCanvas, thatchCtx] = makeCanvas(256);
+  if (thatchCtx) {
+    thatchCtx.fillStyle = '#B86228';
+    thatchCtx.fillRect(0, 0, 256, 256);
+
+    const tierCount = 10;
+    const tierH = 256 / tierCount;
+    const strawShades = ['#CE7332', '#B55B22', '#DE893E', '#9C4B1B', '#C46C2B'];
+
+    for (let tier = 0; tier < tierCount; tier++) {
+      const yTop = tier * tierH;
+      thatchCtx.fillStyle = strawShades[tier % strawShades.length];
+      thatchCtx.fillRect(0, yTop, 256, tierH - 2);
+
+      // Vertical straw reeds & layered tufts
+      for (let x = 0; x < 256; x += 4) {
+        const reedShade = (Math.sin(x * 0.7 + tier * 1.9) * 0.5 + 0.5);
+        thatchCtx.strokeStyle = reedShade > 0.5
+          ? 'rgba(246, 189, 108, 0.42)'
+          : 'rgba(110, 48, 16, 0.45)';
+        thatchCtx.lineWidth = 1.6;
+        thatchCtx.beginPath();
+        thatchCtx.moveTo(x, yTop + 1);
+        thatchCtx.lineTo(x + (reedShade - 0.5) * 3, yTop + tierH - 1);
+        thatchCtx.stroke();
+      }
+
+      // Layered thatch shadow overhang seam
+      thatchCtx.fillStyle = 'rgba(72, 31, 10, 0.55)';
+      thatchCtx.fillRect(0, yTop + tierH - 3, 256, 3);
+    }
+  }
+
   cachedWoodlandTextures = {
     barkMap: finalizeTexture(barkCanvas, 1, 2),
     mossRoofMap: finalizeTexture(roofCanvas, 2, 2),
+    thatchRoofMap: finalizeTexture(thatchCanvas, 2, 2),
     woodPlankMap: finalizeTexture(plankCanvas, 1, 1),
     cobblePathMap: finalizeTexture(cobbleCanvas, 2, 32),
     plasterWallMap: finalizeTexture(plasterCanvas, 1, 1),

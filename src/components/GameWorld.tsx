@@ -4,6 +4,7 @@ import { villageLocations, type LocationId, type VillageLocation } from '../data
 import { BRIDGE_INFO, DESTINATIONS_3D } from '../data/world3d';
 import type { Character3DState } from '../characters/DhyanaCharacter3D';
 import { CottageDialogueModal } from '../cottages/CottageDialogueModal';
+import { BottomJourneyNav } from './BottomJourneyNav';
 import { GameProgress } from './GameProgress';
 import { WeatherBadge, type DevWeatherPreset } from './WeatherBadge';
 import {
@@ -134,6 +135,8 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   const { scrollYProgress } = useScroll();
   const prevTRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
+  const autoOpenTimerRef = useRef<number | null>(null);
+  const dismissedStopRef = useRef<LocationId | null>(null);
   const lastStepSoundRef = useRef(0);
   const pendingTargetRef = useRef<{ loc: VillageLocation; targetY: number } | null>(null);
   const pendingTimeoutRef = useRef<number | null>(null);
@@ -195,6 +198,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
   useEffect(() => {
     return () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      if (autoOpenTimerRef.current) window.clearTimeout(autoOpenTimerRef.current);
       if (pendingTimeoutRef.current) window.clearTimeout(pendingTimeoutRef.current);
       soundEngine.teardown();
     };
@@ -234,9 +238,14 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     if (latest < 0.05 || onBridgeNow) {
       setCurrentLocationId(null);
       setNearbyId(null);
+      dismissedStopRef.current = null;
     } else if (closest) {
       setCurrentLocationId(closest.id);
-      setNearbyId(closestDist < 0.05 ? closest.id : null);
+      const isNear = closestDist < 0.05;
+      setNearbyId(isNear ? closest.id : null);
+      if (!isNear) {
+        dismissedStopRef.current = null;
+      }
     }
 
     if (pendingTargetRef.current) {
@@ -252,12 +261,22 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
     }
 
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+    if (autoOpenTimerRef.current) window.clearTimeout(autoOpenTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
       setIsScrolling(false);
       if (latest < 0.03) {
         setActionState('wave');
       } else if (closest && closestDist < 0.05 && !onBridgeNow) {
         setActionState('wave');
+        if (
+          closestDist < 0.036 &&
+          dismissedStopRef.current !== closest.id &&
+          !pendingTargetRef.current
+        ) {
+          autoOpenTimerRef.current = window.setTimeout(() => {
+            openLocationDialogue(closest);
+          }, 420);
+        }
       } else {
         setActionState('idle');
       }
@@ -405,32 +424,17 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
             className="pointer-events-none relative z-0 min-h-[2800px] h-[360dvh] w-full lg:h-[5400px]"
           />
 
-          {scrollT < 0.025 && !activeDialogueLoc && sceneReady && (
-            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
-              <button
-                type="button"
-                onClick={handleStartRide}
-                className="rpg-hud-pill pointer-events-auto animate-prompt-bounce px-3 py-1.5 text-center transition-colors hover:bg-[#F4C542] cursor-pointer sm:px-4 sm:py-2"
-              >
-                <span className="whitespace-nowrap font-pixel-label text-[7px] leading-relaxed text-[#493323] sm:text-[8px] lg:text-[9px]">
-                  {isMobile
-                    ? '🚗 TAP CAR OR SWIPE TO RIDE · TAP COTTAGE'
-                    : '🚗 CLICK CAR OR SCROLL TO RIDE · CLICK ANY COTTAGE'}
-                </span>
-              </button>
-            </div>
-          )}
-
-          {scrollT >= 0.88 && !activeDialogueLoc && sceneReady && (
-            <div className="pointer-events-none fixed bottom-3 left-1/2 z-20 w-fit max-w-[calc(100%-1.5rem)] -translate-x-1/2 pb-[env(safe-area-inset-bottom)] sm:bottom-5">
-              <button
-                type="button"
-                onClick={handleReturnToEntrance}
-                className="pixel-btn pointer-events-auto bg-[#F4C542] px-4 py-2 text-xs font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
-              >
-                <span>🚗 Return Car to Starting</span>
-              </button>
-            </div>
+          {sceneReady && (
+            <BottomJourneyNav
+              scrollT={scrollT}
+              currentLocationId={currentLocationId}
+              nearbyId={nearbyId}
+              activeDialogueId={activeDialogueLoc?.id ?? null}
+              isOnBridge={isOnBridge}
+              onSelectLocation={travelToLocation}
+              onOpenCurrentDetails={openLocationDialogue}
+              onReturnToStart={handleReturnToEntrance}
+            />
           )}
         </>
       ) : (
@@ -457,6 +461,9 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
           }
         }}
         onClose={() => {
+          if (activeDialogueLoc) {
+            dismissedStopRef.current = activeDialogueLoc.id;
+          }
           setActiveDialogueLoc(null);
           setActionState('idle');
         }}

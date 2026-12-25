@@ -128,21 +128,21 @@ export function GameProgress({
       {/* Left Weather Pill + Right Quick Explore, Resume & Sound */}
       <div className="min-w-0 shrink">{leftSlot}</div>
 
-      <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-2">
-        {/* Quick Explore Button + Dropdown with Details of Each House */}
+      <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Quick Access Button + Dropdown with All 6 Destinations */}
         <div ref={dropdownRef} className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className="pixel-btn min-h-[34px] bg-[#F4C542] px-2 py-1 text-[11px] font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#F5D38A]/45 bg-[#20150D]/72 px-2.5 py-1.5 text-[11px] font-semibold text-[#FFF7E8] shadow-md backdrop-blur-md transition-colors hover:bg-[#3A2515]/85 cursor-pointer sm:min-h-[38px] sm:px-3.5 sm:py-2 sm:text-xs"
           >
-            <Compass className="h-3.5 w-3.5 shrink-0" />
+            <Compass className="h-3.5 w-3.5 shrink-0 text-[#F9D98C]" />
             <span className="sm:hidden">Explore</span>
-            <span className="hidden sm:inline">Quick Explore</span>
+            <span className="hidden sm:inline">Quick Access</span>
             <ChevronDown
-              className={`hidden h-3.5 w-3.5 shrink-0 transition-transform duration-150 sm:inline ${menuOpen ? 'rotate-180' : ''
+              className={`hidden h-3.5 w-3.5 shrink-0 text-[#F9D98C] transition-transform duration-150 sm:inline ${menuOpen ? 'rotate-180' : ''
                 }`}
             />
           </button>
@@ -155,14 +155,14 @@ export function GameProgress({
                 exit={{ opacity: 0, y: -6, scale: 0.97 }}
                 transition={{ duration: 0.15 }}
                 role="menu"
-                aria-label="Quick Explore Houses"
-                className="rpg-panel fixed inset-x-2.5 top-[3.5rem] z-50 max-h-[72dvh] overflow-y-auto p-2.5 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 sm:max-h-[78vh]"
+                aria-label="Quick Access Destinations"
+                className="fixed inset-x-2.5 top-[3.5rem] z-50 max-h-[72dvh] overflow-y-auto rounded-2xl border border-[#F5D38A]/40 bg-[#FFF8EB]/95 p-3 shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 sm:max-h-[78vh]"
               >
-                <div className="mb-2 flex items-center justify-between border-b-2 border-[#493323]/20 px-1.5 pb-1.5">
-                  <span className="font-pixel-label text-[8px] text-[#8B542F]">
-                    QUICK EXPLORE · ALL 6 HOUSES
+                <div className="mb-2 flex items-center justify-between border-b border-[#493323]/15 px-1.5 pb-1.5">
+                  <span className="text-[11px] font-bold tracking-wider text-[#8B542F]">
+                    QUICK ACCESS · ALL 6 DESTINATIONS
                   </span>
-                  <span className="text-[11px] font-bold text-[#21833C]">
+                  <span className="text-[11px] font-semibold text-[#2E7043]">
                     {visitedIds.length}/{villageLocations.length} explored
                   </span>
                 </div>
@@ -183,13 +183,13 @@ export function GameProgress({
                           setMenuOpen(false);
                           onSelectLocation(loc);
                         }}
-                        className={`flex w-full items-start gap-2.5 border-2 border-[#493323] p-2.5 text-left transition-colors cursor-pointer ${isCurrent
-                          ? 'bg-[#F4C542]/50'
-                          : 'bg-[#FFFDF7] hover:bg-[#F4C542]/30'
+                        className={`flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${isCurrent
+                          ? 'border-[#D99B38] bg-[#F4C542]/28'
+                          : 'border-[#493323]/15 bg-white/75 hover:border-[#D99B38]/60 hover:bg-[#F4C542]/18'
                           }`}
                       >
                         <span
-                          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#493323]"
+                          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#493323]/25"
                           style={{ backgroundColor: loc.roofColor }}
                         >
                           <Icon className="h-3.5 w-3.5 text-[#FFF2D5]" />
@@ -197,16 +197,16 @@ export function GameProgress({
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-editorial text-sm font-bold text-[#493323]">
+                            <span className="font-editorial text-sm font-bold text-[#3A2214]">
                               0{loc.order}. {meta.label}
                             </span>
                             {isVisited && (
-                              <span className="shrink-0 font-pixel-label text-[8px] text-[#F47745]">
+                              <span className="shrink-0 text-xs font-bold text-[#D9822B]">
                                 ★
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-[11px] leading-snug text-[#8B542F]">
+                          <p className="mt-0.5 text-[11px] leading-snug text-[#7C4E2B]">
                             {dynamicDetails[loc.id] || meta.detail}
                           </p>
                         </div>
@@ -222,10 +222,10 @@ export function GameProgress({
                     setMenuOpen(false);
                     onReturnToEntrance();
                   }}
-                  className="pixel-btn mt-2 w-full bg-[#36A852] px-3 py-1.5 text-xs font-bold text-[#FFF2D5] hover:bg-[#21833C]"
+                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#2D6E3E]/40 bg-[#2E7043] px-3 py-2 text-xs font-semibold text-[#FFF7E8] transition-colors hover:bg-[#245B35] cursor-pointer"
                 >
                   <Home className="h-3.5 w-3.5" />
-                  <span>Return Car to Starting</span>
+                  <span>Return Cart to Start</span>
                 </button>
 
                 <button
@@ -235,7 +235,7 @@ export function GameProgress({
                     setMenuOpen(false);
                     void downloadResumeWithTracking('quick_explore', portfolio.versionTag);
                   }}
-                  className="pixel-btn mt-1.5 w-full bg-[#F4C542] px-3 py-1.5 text-xs font-bold text-[#493323] hover:bg-[#F47745] hover:text-[#FFF2D5]"
+                  className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#D99B38]/50 bg-[#F4C542] px-3 py-2 text-xs font-semibold text-[#3A2214] transition-colors hover:bg-[#E8B230] cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Download Resume PDF</span>
@@ -251,7 +251,7 @@ export function GameProgress({
           onClick={() => {
             void downloadResumeWithTracking('top_bar', portfolio.versionTag);
           }}
-          className="pixel-btn min-h-[34px] bg-[#36A852] px-2 py-1.5 text-[11px] font-bold text-[#FFF2D5] hover:bg-[#21833C] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#8FD9A8]/40 bg-[#265D39]/82 px-2.5 py-1.5 text-[11px] font-semibold text-[#FFF7E8] shadow-md backdrop-blur-md transition-colors hover:bg-[#2F7547] cursor-pointer sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
           title="Download Dhyana Dave Resume PDF"
           aria-label="Download Resume PDF"
         >
@@ -266,16 +266,16 @@ export function GameProgress({
           onClick={onToggleSound}
           aria-pressed={soundEnabled}
           aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-          className="pixel-btn min-h-[34px] bg-[#FFF2D5] px-2 py-1.5 text-[11px] font-bold text-[#493323] hover:bg-[#F4C542] sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#F5D38A]/40 bg-[#20150D]/72 px-2.5 py-1.5 text-[11px] font-semibold text-[#FFF7E8] shadow-md backdrop-blur-md transition-colors hover:bg-[#3A2515]/85 cursor-pointer sm:min-h-[38px] sm:px-3 sm:py-2 sm:text-xs"
         >
           {soundEnabled ? (
             <>
-              <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#21833C]" />
+              <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#A6E688]" />
               <span className="hidden sm:inline">Sound: ON</span>
             </>
           ) : (
             <>
-              <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#8B542F]" />
+              <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#F4A261]" />
               <span className="hidden sm:inline">Sound: OFF</span>
             </>
           )}

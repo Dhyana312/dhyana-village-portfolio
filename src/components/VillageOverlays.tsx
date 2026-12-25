@@ -19,32 +19,32 @@ export function VillageLoadingScreen({
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#36A852] p-4 text-center sm:p-6"
+          transition={{ duration: 0.45 }}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-[#173623] via-[#204930] to-[#142B1D] p-4 text-center sm:p-6"
         >
-          <div className="rpg-panel w-full max-w-md p-4 sm:p-6">
+          <div className="w-full max-w-md rounded-2xl border border-[#F5D38A]/45 bg-[#20150D]/75 p-5 text-[#FFF7E8] shadow-2xl backdrop-blur-md sm:p-6">
             <div className="mb-3 flex justify-center">
-              <PixelCharacter state="wave" scale={3.2} />
+              <PixelCharacter state="wave" scale={3.0} />
             </div>
 
-            <div className="inline-flex items-center gap-1.5 border-2 border-[#493323] bg-[#F4C542] px-2.5 py-1 font-pixel-label text-[8px] text-[#493323]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F5D38A]/45 bg-[#F4C542]/20 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#F9D98C]">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>LOADING 3D FANTASY VILLAGE</span>
+              <span>ENTERING THE FANTASY VILLAGE</span>
             </div>
 
-            <h2 className="mt-3 font-editorial text-2xl font-bold text-[#493323]">
+            <h2 className="mt-3 font-editorial text-2xl font-bold text-[#FFF7E8]">
               {villageTitle}
             </h2>
-            <p className="mt-1 text-sm text-[#8B542F]">
-              Preparing {ownerName}&apos;s sunlit cottages, gardens, and forest friends...
+            <p className="mt-1 text-sm text-[#EFE2CC]/85">
+              Preparing {ownerName}&apos;s sunlit cottages, wooden trolley, and forest glade...
             </p>
 
-            <div className="mt-4 h-3 w-full overflow-hidden border-2 border-[#493323] bg-[#FFFDF7]">
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#FFF7E8]/15">
               <motion.div
                 initial={{ width: '18%' }}
                 animate={{ width: '98%' }}
                 transition={{ duration: 0.95, ease: 'easeInOut' }}
-                className="h-full bg-[#36A852]"
+                className="h-full rounded-full bg-gradient-to-r from-[#E69D45] to-[#F9D98C]"
               />
             </div>
           </div>

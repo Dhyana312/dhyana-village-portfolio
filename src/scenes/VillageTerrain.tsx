@@ -206,15 +206,19 @@ export function VillageTerrain({
     };
   }, []);
 
-  const { roadGeo, borderGeo, cobblestones } = useMemo(() => {
+  const { roadGeo, borderGeo, cobblestones, leftRailGeo, rightRailGeo, sleepers } = useMemo(() => {
     const samples = 240;
     const halfWidth = 2.15;
     const borderHalfWidth = 2.55;
+    const railHalfGauge = 0.895;
 
     const roadPositions: number[] = [];
     const roadIndices: number[] = [];
     const borderPositions: number[] = [];
     const borderIndices: number[] = [];
+    const leftRailPts: THREE.Vector3[] = [];
+    const rightRailPts: THREE.Vector3[] = [];
+    const sleeperItems: { pos: [number, number, number]; rotY: number; pitch: number }[] = [];
     const stones: {
       pos: [number, number, number];
       rotY: number;
@@ -232,6 +236,9 @@ export function VillageTerrain({
       const distToBridge = Math.hypot(pt.x - BRIDGE_INFO.pos.x, pt.z - BRIDGE_INFO.pos.z);
       const onBridgeApproach = distToBridge < BRIDGE_HALF_SPAN - 0.15;
       const liftY = onBridgeApproach ? getBridgeArchY(distToBridge) * 0.1 : 0;
+      const trackY = onBridgeApproach
+        ? getBridgeArchY(distToBridge) + 0.045
+        : 0.088;
 
       const l = pt.clone().addScaledVector(perp, -halfWidth);
       const r = pt.clone().addScaledVector(perp, halfWidth);
@@ -240,6 +247,23 @@ export function VillageTerrain({
       const bl = pt.clone().addScaledVector(perp, -borderHalfWidth);
       const br = pt.clone().addScaledVector(perp, borderHalfWidth);
       borderPositions.push(bl.x, 0.04 + liftY, bl.z, br.x, 0.04 + liftY, br.z);
+
+      leftRailPts.push(pt.clone().addScaledVector(perp, -railHalfGauge).setY(trackY));
+      rightRailPts.push(pt.clone().addScaledVector(perp, railHalfGauge).setY(trackY));
+
+      if (i % 3 === 0) {
+        const pitch = onBridgeApproach
+          ? Math.atan2(
+              getBridgeArchY(distToBridge + 0.12) - getBridgeArchY(distToBridge - 0.12),
+              0.24
+            ) * (pt.z > BRIDGE_INFO.pos.z ? 1 : -1)
+          : 0;
+        sleeperItems.push({
+          pos: [pt.x, trackY - 0.015, pt.z],
+          rotY: Math.atan2(tan.x, tan.z),
+          pitch,
+        });
+      }
 
       if (i < samples) {
         const base = i * 2;
@@ -269,7 +293,17 @@ export function VillageTerrain({
     bGeo.setIndex(borderIndices);
     bGeo.computeVertexNormals();
 
-    return { roadGeo: rGeo, borderGeo: bGeo, cobblestones: stones };
+    const lRailCurve = new THREE.CatmullRomCurve3(leftRailPts);
+    const rRailCurve = new THREE.CatmullRomCurve3(rightRailPts);
+
+    return {
+      roadGeo: rGeo,
+      borderGeo: bGeo,
+      cobblestones: stones,
+      leftRailGeo: new THREE.TubeGeometry(lRailCurve, 220, 0.036, 6, false),
+      rightRailGeo: new THREE.TubeGeometry(rRailCurve, 220, 0.036, 6, false),
+      sleepers: sleeperItems,
+    };
   }, []);
 
   // Precompute arched wooden bridge planks, side stringers, curved handrail segments & posts
@@ -382,6 +416,25 @@ export function VillageTerrain({
           side={THREE.DoubleSide}
         />
       </mesh>
+
+      {/* Continuous Enchanted Trolley Track Rails & Wooden Sleepers */}
+      <mesh geometry={leftRailGeo} receiveShadow>
+        <meshStandardMaterial color="#584C42" metalness={0.62} roughness={0.38} />
+      </mesh>
+      <mesh geometry={rightRailGeo} receiveShadow>
+        <meshStandardMaterial color="#584C42" metalness={0.62} roughness={0.38} />
+      </mesh>
+      {sleepers.map((sl, si) => (
+        <mesh
+          key={`sleeper-${si}`}
+          position={sl.pos}
+          rotation={[sl.pitch, sl.rotY, 0]}
+          receiveShadow
+        >
+          <boxGeometry args={[2.12, 0.035, 0.24]} />
+          <meshStandardMaterial map={textures.woodPlankMap} color="#744626" roughness={0.88} />
+        </mesh>
+      ))}
 
       {/* Rainwater puddles along pathway during rain/thunderstorm */}
       {wetness > 0.3 &&

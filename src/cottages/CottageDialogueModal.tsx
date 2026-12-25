@@ -56,29 +56,29 @@ export function CottageDialogueModal({
   return (
     <AnimatePresence>
       {location && (
-        <div className="pointer-events-none fixed inset-x-2 bottom-2 z-40 flex justify-end sm:inset-x-4 sm:bottom-4 md:inset-x-auto md:top-20 md:right-4 md:bottom-3 md:w-[min(480px,54vw)] lg:top-20 lg:right-6 lg:bottom-6 lg:w-[min(560px,46vw)] xl:w-[min(600px,42vw)]">
+        <div className="pointer-events-none fixed inset-x-2 bottom-[6.8rem] z-40 flex justify-end sm:inset-x-4 sm:bottom-[7.5rem] md:inset-x-auto md:top-20 md:right-4 md:bottom-28 md:w-[min(470px,52vw)] lg:top-20 lg:right-6 lg:bottom-28 lg:w-[min(540px,45vw)] xl:w-[min(580px,41vw)]">
           <motion.div
             key={location.id}
-            initial={{ opacity: 0, x: 32, y: 12, scale: 0.97 }}
+            initial={{ opacity: 0, x: 28, y: 10, scale: 0.97 }}
             animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 24, y: 10, scale: 0.97 }}
+            exit={{ opacity: 0, x: 22, y: 8, scale: 0.97 }}
             transition={{ duration: 0.22 }}
             role="dialog"
             aria-modal="false"
             aria-labelledby="rpg-dialogue-heading"
-            className="rpg-panel pointer-events-auto flex max-h-[76dvh] w-full flex-col overflow-hidden p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:p-5 md:max-h-full"
+            className="pointer-events-auto flex max-h-[65dvh] w-full flex-col overflow-hidden rounded-2xl border border-[#D99B38]/45 bg-[#FFF8EB]/94 p-3.5 shadow-[0_18px_46px_rgba(24,14,7,0.34)] backdrop-blur-md sm:p-5 md:max-h-full"
           >
             {/* Header bar */}
-            <div className="mb-3 flex items-center justify-between gap-2.5 border-b-3 border-[#493323]/20 pb-3 sm:gap-3">
+            <div className="mb-3 flex items-center justify-between gap-2.5 border-b border-[#493323]/15 pb-3 sm:gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <DhyanaPortrait size={58} className="hidden shrink-0 sm:flex" />
                 <div className="min-w-0 flex-1">
-                  <span className="inline-block max-w-full break-words border-2 border-[#493323] bg-[#F4C542] px-2 py-0.5 font-pixel-label text-[7px] text-[#493323] sm:text-[8px]">
-                    LOCATION 0{location.order} · {location.signboard}
+                  <span className="inline-block max-w-full break-words rounded-full border border-[#D99B38]/60 bg-[#F4C542]/35 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#6D3F20]">
+                    STOP 0{location.order} · {location.signboard}
                   </span>
                   <h2
                     id="rpg-dialogue-heading"
-                    className="mt-1 break-words font-editorial text-lg font-bold text-[#493323] sm:text-2xl"
+                    className="mt-1 break-words font-editorial text-lg font-bold text-[#3A2214] sm:text-2xl"
                   >
                     {location.title}
                   </h2>
@@ -88,10 +88,10 @@ export function CottageDialogueModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border-3 border-[#493323] bg-[#F47745] text-[#FFF2D5] shadow-[2px_2px_0_#493323] hover:bg-[#D85A29] cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#493323]/20 bg-[#E67649] text-[#FFF7E8] shadow-sm transition-colors hover:bg-[#D15A2A] cursor-pointer"
                 aria-label="Close dialogue"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -122,13 +122,13 @@ export function CottageDialogueModal({
             </div>
 
             {/* Footer Controls */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-3 border-[#493323]/20 pt-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#493323]/15 pt-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={onPrevious}
                   disabled={!hasPrevious}
-                  className="pixel-btn bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-[#493323] hover:bg-[#F4C542]/40"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#493323]/20 bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#3A2214] shadow-sm transition-colors hover:bg-[#F4C542]/30 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Previous</span>
@@ -138,7 +138,7 @@ export function CottageDialogueModal({
                   type="button"
                   onClick={onNext}
                   disabled={!hasNext}
-                  className="pixel-btn bg-[#36A852] px-3.5 py-1.5 text-xs font-bold text-[#FFF2D5] hover:bg-[#21833C]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#2D6E3E]/30 bg-[#2E7043] px-3.5 py-1.5 text-xs font-semibold text-[#FFF7E8] shadow-sm transition-colors hover:bg-[#245B35] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                 >
                   <span>Next Destination</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -148,9 +148,9 @@ export function CottageDialogueModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="pixel-btn bg-[#F4C542] px-3.5 py-1.5 text-xs font-bold text-[#493323] hover:bg-[#E4B32A]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D99B38]/55 bg-[#F4C542] px-3.5 py-1.5 text-xs font-semibold text-[#3A2214] shadow-sm transition-colors hover:bg-[#E8B230] cursor-pointer"
               >
-                Close
+                Continue Journey
               </button>
             </div>
           </motion.div>

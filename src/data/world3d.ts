@@ -148,6 +148,26 @@ export function getTrailPointWithBridge(t: number): THREE.Vector3 {
 }
 
 /**
+ * Shared speed-capped smooth dampener so the fantasy cart, Dhyana, and follow-camera
+ * stay 100% synchronized along the route without sudden jumps or rushing.
+ */
+export function stepJourneySmoothT(
+  currentT: number,
+  targetT: number,
+  dt: number,
+  reducedMotion: boolean
+): number {
+  if (reducedMotion) return targetT;
+  const damped = THREE.MathUtils.damp(currentT, targetT, 4.2, dt);
+  const maxStep = 0.22 * dt;
+  const delta = damped - currentT;
+  if (Math.abs(delta) > maxStep) {
+    return currentT + Math.sign(delta) * maxStep;
+  }
+  return damped;
+}
+
+/**
  * Compute exact curve parameter t closest to each destination porch so scroll keyframes
  * align seamlessly with building doorways.
  */

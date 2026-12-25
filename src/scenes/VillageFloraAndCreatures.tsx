@@ -941,6 +941,7 @@ interface VillageFloraAndCreaturesProps {
   windSpeedKmh?: number;
   showButterflies?: boolean;
   lanternGlow?: number;
+  sunbeamOpacity?: number;
   collectedStars: string[];
   onCollectStar: (id: string) => void;
   onCuteChirp: () => void;
@@ -1187,11 +1188,65 @@ function WoodlandCanopyAndGarlands3D({
   );
 }
 
+function GoldenForestSunbeams3D({
+  opacity,
+  reducedMotion,
+}: {
+  opacity: number;
+  reducedMotion: boolean;
+}) {
+  const beamsRef = useRef<THREE.Group>(null);
+  const beams = useMemo(
+    () => [
+      { pos: [-2.5, 6.2, 28] as [number, number, number], r: 3.1, h: 14, rz: 0.28 },
+      { pos: [2.8, 6.4, 12] as [number, number, number], r: 3.4, h: 15, rz: 0.24 },
+      { pos: [-1.8, 6.2, -10] as [number, number, number], r: 3.6, h: 15, rz: 0.3 },
+      { pos: [3.2, 6.4, -34] as [number, number, number], r: 3.2, h: 14, rz: 0.26 },
+      { pos: [-2.4, 6.5, -57] as [number, number, number], r: 3.5, h: 15, rz: 0.28 },
+      { pos: [2.6, 6.2, -76] as [number, number, number], r: 3.1, h: 14, rz: 0.25 },
+    ],
+    []
+  );
+
+  useFrame(({ clock }) => {
+    if (reducedMotion || !beamsRef.current) return;
+    const t = clock.getElapsedTime();
+    beamsRef.current.children.forEach((child, idx) => {
+      const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      mat.opacity = opacity * (0.78 + Math.sin(t * 0.7 + idx * 1.1) * 0.22);
+    });
+  });
+
+  if (opacity <= 0.01) return null;
+
+  return (
+    <group ref={beamsRef}>
+      {beams.map((b, bi) => (
+        <mesh
+          key={`sunbeam-${bi}`}
+          position={b.pos}
+          rotation={[0.08, 0.2, b.rz]}
+        >
+          <cylinderGeometry args={[b.r * 0.38, b.r, b.h, 16, 1, true]} />
+          <meshBasicMaterial
+            color="#FFE8A3"
+            transparent
+            opacity={opacity}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function VillageFloraAndCreatures({
   reducedMotion,
   windSpeedKmh = 8,
   showButterflies = true,
   lanternGlow = 0.2,
+  sunbeamOpacity = 0.08,
   collectedStars,
   onCollectStar,
   onCuteChirp,
@@ -1200,6 +1255,7 @@ export function VillageFloraAndCreatures({
     <group>
       <InstancedMeadowFlora reducedMotion={reducedMotion} windSpeedKmh={windSpeedKmh} />
       <WoodlandCanopyAndGarlands3D reducedMotion={reducedMotion} lanternGlow={lanternGlow} />
+      <GoldenForestSunbeams3D opacity={sunbeamOpacity} reducedMotion={reducedMotion} />
       <VillageStreetLights3D lanternGlow={lanternGlow} />
 
       {/* 3D Park Benches & Lanterns cleanly beside the Road (never on the road) */}

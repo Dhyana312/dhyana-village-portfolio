@@ -130,6 +130,15 @@ const GABLE_WALL_GEO = new THREE.ExtrudeGeometry(GABLE_WALL_SHAPE, {
 });
 GABLE_WALL_GEO.translate(0, 0, -1.78);
 
+const THATCH_ROOF_TINTS: Record<LocationId, string> = {
+  welcome: '#F5AC6C',
+  skills: '#E89554',
+  experience: '#D98042',
+  projects: '#EF9F58',
+  education: '#C97539',
+  connect: '#E48D4A',
+};
+
 function BuildingShell({
   location,
   position,
@@ -271,7 +280,7 @@ function BuildingShell({
         <meshStandardMaterial map={textures.woodPlankMap} color="#8D5832" roughness={0.86} />
       </mesh>
 
-      {/* Enchanted Woodland Moss-Green Shingled Gable Roof + Colored Accent Eave Trim */}
+      {/* Warm Orange / Russet-Brown Thatched Straw Gable Roof + Mossy Eave Trim */}
       {[-1, 1].map((side) => (
         <group
           key={`roof-slope-${side}`}
@@ -279,22 +288,26 @@ function BuildingShell({
           rotation={[0, 0, -side * roofPitch]}
         >
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[3.24, 0.22, 4.6]} />
-            <meshStandardMaterial map={textures.mossRoofMap} color="#D8F0D2" roughness={0.78} />
+            <boxGeometry args={[3.28, 0.24, 4.64]} />
+            <meshStandardMaterial
+              map={textures.thatchRoofMap}
+              color={THATCH_ROOF_TINTS[location.id]}
+              roughness={0.86}
+            />
           </mesh>
           {/* Destination accent trim edge along eaves */}
-          <mesh position={[side * 1.54, -0.02, 0]} castShadow>
-            <boxGeometry args={[0.18, 0.26, 4.64]} />
+          <mesh position={[side * 1.56, -0.02, 0]} castShadow>
+            <boxGeometry args={[0.18, 0.26, 4.66]} />
             <meshStandardMaterial color={location.roofColor} roughness={0.68} />
           </mesh>
-          {/* Decorative moss-shingle tier ridges */}
+          {/* Layered thatched straw tier overlaps */}
           {[-0.95, -0.35, 0.25, 0.85].map((sx, si) => (
-            <mesh key={si} position={[side * sx, 0.12, 0]} castShadow>
-              <boxGeometry args={[0.45, 0.06, 4.56]} />
+            <mesh key={si} position={[side * sx, 0.13, 0]} castShadow>
+              <boxGeometry args={[0.48, 0.06, 4.6]} />
               <meshStandardMaterial
-                map={textures.mossRoofMap}
-                color={si % 2 === 0 ? '#CEEBC7' : '#8CC57E'}
-                roughness={0.82}
+                map={textures.thatchRoofMap}
+                color={si % 2 === 0 ? THATCH_ROOF_TINTS[location.id] : '#C96D2E'}
+                roughness={0.88}
               />
             </mesh>
           ))}
@@ -323,7 +336,10 @@ function BuildingShell({
           <meshStandardMaterial
             color="#FFEFA8"
             emissive="#FFA726"
-            emissiveIntensity={Math.max(0.75, lanternGlow * 1.8)}
+            emissiveIntensity={Math.max(
+              isNearby || isActive ? 1.85 : 0.78,
+              lanternGlow * (isNearby || isActive ? 2.2 : 1.75)
+            )}
           />
         </mesh>
         <mesh position={[0, -0.78, 0]}>
@@ -332,9 +348,9 @@ function BuildingShell({
         </mesh>
         <pointLight
           color="#FFC85C"
-          intensity={Math.max(1.25, lanternGlow * 3.2)}
-          distance={12}
-          decay={1.7}
+          intensity={Math.max(isNearby || isActive ? 2.4 : 1.25, lanternGlow * 3.2)}
+          distance={13}
+          decay={1.65}
           position={[0, -0.6, 0.15]}
         />
       </group>
@@ -561,11 +577,11 @@ function BuildingShell({
         </mesh>
       )}
 
-      {/* Subtle Hover / Nearby Prompt */}
+      {/* Translucent Glass Hover / Nearby Prompt */}
       {(isNearby || hovered) && !isActive && (
         <Html position={[0, 6.45, 0]} center distanceFactor={16} style={{ pointerEvents: 'none' }}>
-          <div className="animate-prompt-bounce whitespace-nowrap border-2 border-[#493323] bg-[#F4C542] px-2.5 py-1 font-pixel-label text-[8px] text-[#493323] shadow-[3px_3px_0_#493323]">
-            CLICK TO OPEN {location.title.toUpperCase()}
+          <div className="animate-prompt-bounce whitespace-nowrap rounded-full border border-[#F5D38A]/75 bg-[#21160E]/75 px-3 py-1 text-[11px] font-medium tracking-wide text-[#FFF6E5] backdrop-blur-md shadow-lg">
+            Click to explore {location.title}
           </div>
         </Html>
       )}
@@ -1046,7 +1062,7 @@ export function VillageBuildings3D({
           </mesh>
           <mesh position={[0, 3.6, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
             <coneGeometry args={[3.0, 1.85, 4]} />
-            <meshStandardMaterial map={textures.mossRoofMap} color="#CBE8C5" roughness={0.78} />
+            <meshStandardMaterial map={textures.thatchRoofMap} color="#EFA15C" roughness={0.86} />
           </mesh>
           <mesh position={[0, 4.72, 0]}>
             <cylinderGeometry args={[0.14, 0.12, 0.3, 6]} />

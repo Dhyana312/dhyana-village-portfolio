@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { DESTINATIONS_3D, TRAIL_CURVE } from '../data/world3d';
+import { DESTINATIONS_3D, TRAIL_CURVE, stepJourneySmoothT } from '../data/world3d';
 import type { LocationId, VillageLocation } from '../data/houses';
 import type { EnvironmentLighting, WeatherCondition } from '../utils/timePhase';
 import { VillageTerrain } from './VillageTerrain';
@@ -81,11 +81,7 @@ function ScrollCameraRig({
       cam.updateProjectionMatrix();
     }
 
-    if (reducedMotion) {
-      smoothTRef.current = targetT;
-    } else {
-      smoothTRef.current = THREE.MathUtils.damp(smoothTRef.current, targetT, 5.2, dt);
-    }
+    smoothTRef.current = stepJourneySmoothT(smoothTRef.current, targetT, dt, reducedMotion);
 
     const t = Math.max(0, Math.min(1, smoothTRef.current));
     const charPoint = TRAIL_CURVE.getPointAt(t);
@@ -94,18 +90,18 @@ function ScrollCameraRig({
     const openBlend = Math.min(1, t / 0.07);
     const smoothBlend = openBlend * openBlend * (3 - 2 * openBlend);
 
-    // Keep camera close and low on portrait phones so Dhyana, Welcome Board, and cottages fill the frame without empty sky/grass voids
-    const openCamX = THREE.MathUtils.lerp(-1.8, -2.5, narrowFactor);
+    // Frame Dhyana inside the Fantasy Cart & the forest village entrance vista cleanly from t = 0
+    const openCamX = THREE.MathUtils.lerp(-1.2, -1.6, narrowFactor);
     const openCamY = isShortLandscape
-      ? 5.2
-      : THREE.MathUtils.lerp(6.2, 4.9, narrowFactor);
+      ? 4.9
+      : THREE.MathUtils.lerp(5.6, 4.8, narrowFactor);
     const openCamZ = isShortLandscape
-      ? 53.5
-      : THREE.MathUtils.lerp(53.5, 58.2, narrowFactor);
+      ? 52.8
+      : THREE.MathUtils.lerp(52.4, 56.8, narrowFactor);
 
-    const openLookX = THREE.MathUtils.lerp(-1.6, -2.6, narrowFactor);
-    const openLookY = THREE.MathUtils.lerp(1.75, 2.0, narrowFactor);
-    const openLookZ = THREE.MathUtils.lerp(36.5, 37.5, narrowFactor);
+    const openLookX = THREE.MathUtils.lerp(0.2, -0.6, narrowFactor);
+    const openLookY = THREE.MathUtils.lerp(1.75, 1.95, narrowFactor);
+    const openLookZ = THREE.MathUtils.lerp(36.0, 36.8, narrowFactor);
 
     const desktopTrailX = charPoint.x * 0.55 + lookAhead.x * 0.45;
     const portraitTrailX = charPoint.x * 1.38;
@@ -303,6 +299,15 @@ export function VillageScene3D({
     lighting.phase !== 'night' &&
     lighting.phase !== 'evening';
 
+  const sunbeamOpacity =
+    lighting.phase === 'night' || lighting.phase === 'evening'
+      ? 0
+      : weatherCondition === 'rain' || weatherCondition === 'thunderstorm'
+        ? 0.015
+        : lighting.phase === 'sunrise' || lighting.phase === 'sunset'
+          ? 0.085
+          : 0.065;
+
     const aspectRatio = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.5;
     const initialFov = aspectRatio < 1.0 ? 64 : 44;
 
@@ -368,6 +373,7 @@ export function VillageScene3D({
           windSpeedKmh={windSpeedKmh}
           showButterflies={showButterflies}
           lanternGlow={lighting.lanternGlow}
+          sunbeamOpacity={sunbeamOpacity}
           collectedStars={collectedStars}
           onCollectStar={onCollectStar}
           onCuteChirp={onCuteChirp}

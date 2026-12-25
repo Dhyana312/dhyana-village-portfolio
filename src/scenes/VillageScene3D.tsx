@@ -245,6 +245,7 @@ function ScrollCameraRig({
 interface VillageScene3DProps {
   scrollT: number;
   hasStartedJourney: boolean;
+  isReturningToStart?: boolean;
   isScrolling: boolean;
   scrollDirection: 1 | -1;
   actionState: Character3DState;
@@ -275,6 +276,7 @@ function SceneReadyNotifier({ onReady }: { onReady: () => void }) {
 export function VillageScene3D({
   scrollT,
   hasStartedJourney,
+  isReturningToStart = false,
   isScrolling,
   scrollDirection,
   actionState,
@@ -295,6 +297,7 @@ export function VillageScene3D({
 }: VillageScene3DProps) {
   const bgColorRef = useRef<THREE.Color | null>(null);
   const fogRef = useRef<THREE.Fog | null>(null);
+  const liveCarTRef = useRef(scrollT);
 
   const showButterflies =
     (weatherCondition === 'sunny' || weatherCondition === 'partly-cloudy') &&
@@ -338,6 +341,11 @@ export function VillageScene3D({
         <WelcomeBoard3D
           reducedMotion={reducedMotion}
           lanternGlow={lighting.lanternGlow}
+          scrollT={scrollT}
+          hasStartedJourney={hasStartedJourney}
+          isReturningToStart={isReturningToStart}
+          scrollDirection={scrollDirection}
+          liveCarTRef={liveCarTRef}
         />
 
         <DhyanaCharacter3D
@@ -349,6 +357,9 @@ export function VillageScene3D({
           reducedMotion={reducedMotion}
           headlightsOn={lighting.lanternGlow > 0.3}
           onStartRide={onStartRide}
+          onProgressSample={(actualT) => {
+            liveCarTRef.current = actualT;
+          }}
         />
 
         <VillageBuildings3D

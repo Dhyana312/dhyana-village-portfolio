@@ -616,6 +616,7 @@ export function GameWorld({ initialLocationId = null }: GameWorldProps) {
               <LazyVillageScene3D
                 scrollT={scrollT}
                 hasStartedJourney={hasStartedJourney}
+                isReturningToStart={isResettingToStart}
                 isScrolling={isScrolling}
                 scrollDirection={scrollDir}
                 actionState={actionState}
